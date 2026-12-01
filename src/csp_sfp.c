@@ -264,6 +264,11 @@ int csp_sfp_recv_fp(csp_conn_t * conn, const csp_sfp_recv_t * user, uint32_t tim
 
 	} while ((packet = csp_read(conn, timeout)) != NULL);
 
+	/* csp_read() returned NULL (timeout or closed connection). Overwrite
+	 * the stale CSP_ERR_NONE from the last user->write() so an incomplete
+	 * transfer is not reported as success. */
+	error = CSP_ERR_TIMEDOUT;
+
 error:
 	return error;
 }
