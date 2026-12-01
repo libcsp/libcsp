@@ -19,6 +19,7 @@
 #include <csp/csp_debug.h>
 #include <csp/csp_hooks.h>
 #include <csp/csp_iflist.h>
+#include <csp/interfaces/csp_if_lo.h>
 #include "csp_macro.h"
 
 /**
@@ -224,6 +225,16 @@ int csp_route_work(void) {
 	}
 
 	csp_input_hook(input.iface, packet);
+
+	/* The loopback address is reserved for the local node. A packet
+	 * received on any other interface must not use it as source or
+	 * destination, otherwise replies are looped back to the node itself */
+	if ((input.iface != &csp_if_lo) &&
+	    ((packet->id.src == csp_if_lo.addr) || (packet->id.dst == csp_if_lo.addr))) {
+		input.iface->drop++;
+		csp_buffer_free(packet);
+		return CSP_ERR_NONE;
+	}
 
 	/* Count the message */
 	input.iface->rx++;
