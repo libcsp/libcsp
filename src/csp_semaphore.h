@@ -13,7 +13,11 @@
 #elif (CSP_FREERTOS)
     #include <FreeRTOS.h>
     #include <task.h>
-    typedef TaskHandle_t csp_bin_sem_t;
+    #include <stdbool.h>
+    typedef struct {
+        TaskHandle_t waiter; /* task blocked in csp_bin_sem_wait(), or NULL */
+        bool pending;        /* a post came while no task waited */
+    } csp_bin_sem_t;
 #elif (CSP_ZEPHYR)
     #include <zephyr/kernel.h>
     typedef struct k_sem csp_bin_sem_t;
