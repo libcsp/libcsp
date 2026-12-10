@@ -21,18 +21,30 @@ int csp_bin_sem_wait(csp_bin_sem_t * sem, unsigned int timeout) {
 	if (timeout != CSP_MAX_TIMEOUT) {
 		timeout = timeout / portTICK_PERIOD_MS;
 	}
-	if (ulTaskNotifyTake(true, timeout) >= 1) {
+	uint32_t notified = ulTaskNotifyTake(true, timeout);
+
+	/* Forget the waiter, so that a post never reaches a task that has
+	 * stopped waiting, has been deleted, or has passed the connection on. */
+	taskENTER_CRITICAL();
+	*((TaskHandle_t *) sem) = NULL;
+	taskEXIT_CRITICAL();
+
+	if (notified >= 1) {
 		return CSP_SEMAPHORE_OK;
 	}
 	return CSP_SEMAPHORE_ERROR;
-	
+
 }
 
 int csp_bin_sem_post(csp_bin_sem_t * sem) {
 
+	/* Read and notify in one critical section, so the waiter cannot
+	 * clear the handle and be deleted in between. */
+	taskENTER_CRITICAL();
 	if (*((TaskHandle_t *) sem) != NULL) {
 		xTaskNotifyGive(*(TaskHandle_t *) sem);
 	}
+	taskEXIT_CRITICAL();
 	return CSP_SEMAPHORE_OK;
 }
 
