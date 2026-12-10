@@ -8,6 +8,14 @@
 
 #if 1
 
+/* The binary semaphore is a task notification on index 0 of the task
+ * that waits. Only RDP uses it, for one connection per task.
+ *
+ * A task that uses an RDP connection gives index 0 to CSP. Code on that
+ * task must not use index 0 for anything else, such as driver wakeups or
+ * FreeRTOS stream and message buffers: a post from CSP would look like
+ * their event. Their event can wake CSP early, but RDP checks the
+ * connection state again after each wakeup, so that does no harm. */
 
 void csp_bin_sem_init(csp_bin_sem_t * sem) {
 	*((TaskHandle_t *) sem) = NULL;

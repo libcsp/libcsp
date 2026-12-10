@@ -42,6 +42,13 @@ issue:
 When compiling for FreeRTOS, the path to the FreeRTOS header files must
 be specified with `--includes=PATH`.
 
+On FreeRTOS, RDP wakes a waiting task with a task notification on
+index 0 (`ulTaskNotifyTake()` and `xTaskNotifyGive()`). Any task that
+uses an RDP connection gives index 0 to CSP. On such a task, do not use
+index 0 for anything else: not in application code, not in drivers, and
+not through FreeRTOS stream or message buffers. If you do, a CSP wakeup
+looks like your event, and your event wakes CSP early.
+
 A number of optional features can be enabled by from the configure
 script.
 `./waf configure --help` to list the
