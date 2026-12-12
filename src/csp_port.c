@@ -169,11 +169,18 @@ int csp_socket_close(csp_socket_t * sock) {
 	}
 
 	if (sock->rx_queue != NULL) {
-		csp_packet_t * packet = NULL;
+		csp_packet_t * element = NULL;
 
-		while (csp_queue_dequeue(sock->rx_queue, &packet, 0) == CSP_QUEUE_OK) {
-			if (packet != NULL) {
-				csp_buffer_free(packet);
+		/* Connection-less sockets queue packets; connection-oriented sockets
+		 * queue connections waiting to be accepted. Release each queued element
+		 * according to the socket type. */
+		while (csp_queue_dequeue(sock->rx_queue, &element, 0) == CSP_QUEUE_OK) {
+			if (element != NULL) {
+				if (sock->opts & CSP_SO_CONN_LESS) {
+					csp_buffer_free(element);
+				} else {
+					csp_close((csp_conn_t *)element);
+				}
 			}
 		}
 		csp_queue_free(sock->rx_queue);
