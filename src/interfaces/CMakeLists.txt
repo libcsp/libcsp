@@ -24,3 +24,8 @@ endif()
 if(HAVE_SYS_SOCKET_H AND HAVE_ARPA_INET_H)
   target_sources(csp PRIVATE csp_if_udp.c)
 endif()
+
+if(CSP_QNX)
+  # BSD sockets live in libsocket on QNX.
+  target_link_libraries(csp PUBLIC socket)
+endif()
