@@ -15,7 +15,10 @@ endif()
 
 if(CSP_POSIX)
   target_sources(csp PRIVATE usart/usart_${CSP_DRIVER_USART}.c)
-  target_sources(csp PRIVATE eth/eth_linux.c)
+  if(NOT CSP_QNX)
+    # eth_linux.c uses AF_PACKET sockets, which QNX does not have.
+    target_sources(csp PRIVATE eth/eth_linux.c)
+  endif()
 elseif(CSP_ZEPHYR)
   target_sources(csp PRIVATE usart/usart_zephyr.c)
 endif()
