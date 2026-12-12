@@ -1,4 +1,6 @@
-add_subdirectory(simple-send-canbus)
+if(LIBSOCKETCAN_FOUND)
+  add_subdirectory(simple-send-canbus)
+endif()
 add_subdirectory(simple-send-usart)
 add_subdirectory(hmac)
 add_subdirectory(simple-send-udp)
