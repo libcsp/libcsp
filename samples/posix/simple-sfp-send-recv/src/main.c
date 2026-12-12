@@ -120,6 +120,11 @@ static int loopback_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 }
 
 int main(int argc, char * argv[]) {
+    if (argc < 3) {
+        csp_print("Usage: %s <file-to-send> <file-to-write>\n", argv[0]);
+        return 1;
+    }
+
     /* open existing file */
     send_file.handle = fopen(argv[1], "rb");
     if (!send_file.handle) {
