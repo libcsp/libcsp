@@ -14,7 +14,7 @@ if(LIBZMQ_FOUND)
   target_include_directories(if_zmq PRIVATE
     ${csp_inc}
     ${LIBZMQ_INCLUDE_DIRS})
-  target_link_libraries(if_zmq PRIVATE csp_common ${LIBZMQ_LIBRARIES})
+  target_link_libraries(if_zmq PRIVATE csp_common ${LIBZMQ_LINK_LIBRARIES})
   target_link_libraries(csp PRIVATE if_zmq)
   if(BUILD_SHARED_LIBS)
     set_property(TARGET if_zmq PROPERTY POSITION_INDEPENDENT_CODE ON)
@@ -23,4 +23,9 @@ endif()
 
 if(HAVE_SYS_SOCKET_H AND HAVE_ARPA_INET_H)
   target_sources(csp PRIVATE csp_if_udp.c)
+endif()
+
+if(CSP_QNX)
+  # BSD sockets live in libsocket on QNX.
+  target_link_libraries(csp PUBLIC socket)
 endif()

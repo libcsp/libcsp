@@ -97,6 +97,37 @@ when you run `cmake`.
 cmake -B builddir -DCSP_BUILD_SAMPLES=ON
 ```
 
+### Cross Compiling for QNX with CMake
+
+libcsp builds for QNX 8.0 with the `qcc` compiler from the QNX
+Software Development Platform. Source the SDP environment script, then
+point CMake at a toolchain file such as this one (`qnx-x86_64.cmake`;
+use `aarch64le` in place of `x86_64` for 64 bit ARM targets):
+
+```cmake
+set(CMAKE_SYSTEM_NAME QNX)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+set(CMAKE_C_COMPILER qcc)
+set(CMAKE_C_COMPILER_TARGET gcc_ntox86_64)
+set(CMAKE_SYSROOT $ENV{QNX_TARGET})
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+# Keep pkg-config away from the libraries of the build host
+set(ENV{PKG_CONFIG_LIBDIR} "$ENV{QNX_TARGET}/x86_64/usr/lib/pkgconfig")
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "$ENV{QNX_TARGET}")
+```
+
+```shell
+source ~/qnx800/qnxsdp-env.sh
+cmake -G Ninja -B builddir -DCMAKE_TOOLCHAIN_FILE=qnx-x86_64.cmake
+cmake --build builddir
+```
+
+The loopback, UDP, KISS and ZeroMQ interfaces and the POSIX USART
+driver are available on QNX. The SocketCAN and raw Ethernet drivers
+are Linux only. Only CMake knows about QNX; Meson and Waf do not.
+
 ### Python Bindings with CMake
 
 If you want to build Python bindings, define
