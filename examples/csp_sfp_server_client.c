@@ -16,6 +16,11 @@
 #include <getopt.h>
 #include <pthread.h>
 
+#ifdef __QNX__
+/* QNX names the timed join without the GNU suffix. Same arguments. */
+#define pthread_timedjoin_np pthread_timedjoin
+#endif
+
 #define RECEIVER_ADDRESS 0
 #define RECEIVER_PORT    10
 #define TIMEOUT          10000  /* in ms */
