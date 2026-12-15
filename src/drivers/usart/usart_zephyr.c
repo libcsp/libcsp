@@ -17,9 +17,11 @@ typedef struct {
 	uint8_t cbuf[CONFIG_CSP_UART_RX_BUFFER_LENGTH + 1];
 } usart_context_t;
 
+#ifdef CONFIG_CSP_UART_RX_MODE_POLLING
 static K_THREAD_STACK_ARRAY_DEFINE(uart_rx_stack,
 								   CONFIG_CSP_UART_RX_THREAD_NUM, CONFIG_CSP_UART_RX_THREAD_STACK_SIZE);
 static uint8_t uart_rx_thread_idx = 0;
+#endif /* CONFIG_CSP_UART_RX_MODE_POLLING */
 
 K_MUTEX_DEFINE(uart_driver_lock);
 
@@ -41,7 +43,8 @@ int csp_usart_write(csp_usart_fd_t fd, const void * data, size_t data_length) {
 	return data_length;
 }
 
-int csp_usart_zephyr_process_char(usart_context_t * ctx) {
+#ifdef CONFIG_CSP_UART_RX_MODE_POLLING
+static int csp_usart_zephyr_process_char(usart_context_t * ctx) {
 	int ret;
 	char recv_char;
 
@@ -75,7 +78,7 @@ int csp_usart_zephyr_process_char(usart_context_t * ctx) {
 	return ret;
 }
 
-void csp_usart_rx_thread(void * arg1, void * arg2, void * arg3) {
+static void csp_usart_rx_thread(void * arg1, void * arg2, void * arg3) {
 	usart_context_t * ctx = arg1;
 
 	ARG_UNUSED(arg2);
@@ -139,3 +142,61 @@ int csp_usart_open(const csp_usart_conf_t * conf, csp_usart_callback_t rx_callba
 
 	return CSP_ERR_NONE;
 }
+#endif /* CONFIG_CSP_UART_RX_MODE_POLLING */
+#ifdef CONFIG_CSP_UART_RX_MODE_IRQ
+static void uart_rx_cb(const struct device * dev, void * data) {
+	usart_context_t * ctx = data;
+	int task_woken = 0;
+
+	int32_t read;
+	uint8_t buf[CONFIG_CSP_UART_RX_BUFFER_LENGTH];
+
+	uart_irq_update(dev);
+
+	while (uart_irq_rx_ready(dev)) {
+		read = uart_fifo_read(dev, buf, sizeof(buf));
+		if (read <= 0)
+			break;
+		ctx->rx_callback(ctx->user_data, buf, read, &task_woken);
+	}
+}
+
+int csp_usart_open(const csp_usart_conf_t * conf, csp_usart_callback_t rx_callback, void * user_data, csp_usart_fd_t * return_fd) {
+	int32_t ret;
+	const struct device * dev = device_get_binding(conf->device);
+
+	if (rx_callback == NULL) {
+		LOG_ERR("%s: No rx_callback function pointer provided\n", __func__);
+		return CSP_ERR_INVAL;
+	}
+
+	if (!device_is_ready(dev)) {
+		LOG_ERR("%s: [%s] Failed to bind UART device\n", __func__, conf->device);
+		return CSP_ERR_DRIVER;
+	}
+
+	/* TODO: remove dynamic memory allocation */
+	usart_context_t * ctx = k_calloc(1, sizeof(usart_context_t));
+	if (ctx == NULL) {
+		LOG_ERR("%s: [%s] Failed to allocate %zu bytes from the system heap\n", __func__, conf->device, sizeof(usart_context_t));
+		return CSP_ERR_NOMEM;
+	}
+
+	strncpy(ctx->name, conf->device, sizeof(ctx->name) - 1);
+	ctx->rx_callback = rx_callback;
+	ctx->user_data = user_data;
+
+	uart_irq_rx_disable(dev);
+	uart_irq_tx_disable(dev);
+	ret = uart_irq_callback_user_data_set(dev, uart_rx_cb, ctx);
+	if (ret < 0) {
+		LOG_ERR("Failed to set up irq handler (%d)", ret);
+		return CSP_ERR_DRIVER;
+	}
+	uart_irq_rx_enable(dev);
+
+	*return_fd = dev;
+
+	return CSP_ERR_NONE;
+}
+#endif /* CONFIG_CSP_UART_RX_MODE_IRQ */
