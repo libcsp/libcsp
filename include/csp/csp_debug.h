@@ -23,14 +23,22 @@ extern "C" {
 #endif
 
 
-/** Error counters */
+/** Failed attempts to dequeue a packet buffer. */
 extern uint8_t csp_dbg_buffer_out;
+
+/** Connection allocation failures. */
 extern uint8_t csp_dbg_conn_out;
+
+/** Queue overflows while receiving packets or accepting connections. */
 extern uint8_t csp_dbg_conn_ovf;
+
+/** No-route counter. Currently unused. */
 extern uint8_t csp_dbg_conn_noroute;
+
+/** Transaction replies with an unexpected length. */
 extern uint8_t csp_dbg_inval_reply;
 
-/* Central errno */
+/** Last general error code. */
 extern uint8_t csp_dbg_errno;
 #define CSP_DBG_ERR_CORRUPT_BUFFER 1
 #define CSP_DBG_ERR_MTU_EXCEEDED 2
@@ -44,7 +52,7 @@ extern uint8_t csp_dbg_errno;
 #define CSP_DBG_ERR_INVALID_POINTER 11
 #define CSP_DBG_ERR_CLOCK_SET_FAIL 12
 
-/* CAN protocol specific errno */
+/** Last CAN error code. */
 extern uint8_t csp_dbg_can_errno;
 #define CSP_DBG_CAN_ERR_FRAME_LOST 1
 #define CSP_DBG_CAN_ERR_RX_OVF 2
@@ -53,7 +61,7 @@ extern uint8_t csp_dbg_can_errno;
 #define CSP_DBG_CAN_ERR_INCOMPLETE 5
 #define CSP_DBG_CAN_ERR_UNKNOWN 6
 
-/* ETH protocol specific errno */
+/** Ethernet error code. Currently unused. */
 extern uint8_t csp_dbg_eth_errno;
 #define CSP_DBG_ETH_ERR_FRAME_LOST 1
 #define CSP_DBG_ETH_ERR_RX_OVF 2
@@ -62,8 +70,10 @@ extern uint8_t csp_dbg_eth_errno;
 #define CSP_DBG_ETH_ERR_INCOMPLETE 5
 #define CSP_DBG_ETH_ERR_UNKNOWN 6
 
-/* Toggle flags for rdp and packet print */
+/** RDP logging level. Set to 1 for errors or 2 for errors and protocol messages. */
 extern uint8_t csp_dbg_rdp_print;
+
+/** Set to a nonzero value to print packets. */
 extern uint8_t csp_dbg_packet_print;
 
 /* Helper macros for toggled printf */
