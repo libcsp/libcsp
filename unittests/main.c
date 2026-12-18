@@ -9,6 +9,7 @@
 
 Suite * queue_suite(void);
 Suite * buffer_suite(void);
+Suite * can_suite(void);
 Suite * hmac_suite(void);
 Suite * route_suite(void);
 Suite * dedup_suite(void);
@@ -56,6 +57,7 @@ int main(int argc, char *argv[])
 	sr = srunner_create(NULL);
 	srunner_add_suite(sr, queue_suite());
 	srunner_add_suite(sr, buffer_suite());
+	srunner_add_suite(sr, can_suite());
 	srunner_add_suite(sr, hmac_suite());
 	srunner_add_suite(sr, route_suite());
 	srunner_add_suite(sr, dedup_suite());
