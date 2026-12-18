@@ -5,6 +5,7 @@ if(CHECK_FOUND)
     main.c
     queue.c
     buffer.c
+    can.c
     hmac.c
     route.c
     dedup.c
