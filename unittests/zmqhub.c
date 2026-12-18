@@ -1,4 +1,4 @@
-#include <check.h>
+#include "csp_test.h"
 #include <stdlib.h>
 #include <string.h>
 #include <zmq.h>
@@ -87,8 +87,9 @@ static void expect_rejected(zmqhub_test_t * test, const void * data, size_t data
 	expect_packet(test, 1);
 }
 
-static void test_valid_frames(unsigned int version) {
-
+START_TEST(test_zmqhub_valid)
+{
+	const int version = _i;
 	zmqhub_test_t test = {0};
 	zmqhub_test_init(&test, version);
 
@@ -102,9 +103,11 @@ static void test_valid_frames(unsigned int version) {
 	ck_assert_uint_eq(csp_zmqhub_max_raw_frame_length(), CSP_ZMQ_MTU + ((version == 1) ? 5 : 6));
 	zmqhub_test_deinit(&test);
 }
+END_TEST
 
-static void test_invalid_lengths(unsigned int version) {
-
+START_TEST(test_zmqhub_invalid_lengths)
+{
+	const int version = _i;
 	zmqhub_test_t test = {0};
 	zmqhub_test_init(&test, version);
 
@@ -119,9 +122,11 @@ static void test_invalid_lengths(unsigned int version) {
 
 	zmqhub_test_deinit(&test);
 }
+END_TEST
 
-static void test_multipart(unsigned int version) {
-
+START_TEST(test_zmqhub_multipart)
+{
+	const int version = _i;
 	zmqhub_test_t test = {0};
 	zmqhub_test_init(&test, version);
 
@@ -138,53 +143,15 @@ static void test_multipart(unsigned int version) {
 
 	zmqhub_test_deinit(&test);
 }
-
-START_TEST(test_zmqhub_valid_v1)
-{
-	test_valid_frames(1);
-}
-END_TEST
-
-START_TEST(test_zmqhub_valid_v2)
-{
-	test_valid_frames(2);
-}
-END_TEST
-
-START_TEST(test_zmqhub_invalid_lengths_v1)
-{
-	test_invalid_lengths(1);
-}
-END_TEST
-
-START_TEST(test_zmqhub_invalid_lengths_v2)
-{
-	test_invalid_lengths(2);
-}
-END_TEST
-
-START_TEST(test_zmqhub_multipart_v1)
-{
-	test_multipart(1);
-}
-END_TEST
-
-START_TEST(test_zmqhub_multipart_v2)
-{
-	test_multipart(2);
-}
 END_TEST
 
 Suite * zmqhub_suite(void) {
 
 	Suite * suite = suite_create("ZMQHUB");
 	TCase * test_case = tcase_create("receive");
-	tcase_add_test(test_case, test_zmqhub_valid_v1);
-	tcase_add_test(test_case, test_zmqhub_valid_v2);
-	tcase_add_test(test_case, test_zmqhub_invalid_lengths_v1);
-	tcase_add_test(test_case, test_zmqhub_invalid_lengths_v2);
-	tcase_add_test(test_case, test_zmqhub_multipart_v1);
-	tcase_add_test(test_case, test_zmqhub_multipart_v2);
+	tcase_add_test_csp_v1_v2(test_case, test_zmqhub_valid);
+	tcase_add_test_csp_v1_v2(test_case, test_zmqhub_invalid_lengths);
+	tcase_add_test_csp_v1_v2(test_case, test_zmqhub_multipart);
 	suite_add_tcase(suite, test_case);
 	return suite;
 }
