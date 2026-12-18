@@ -125,15 +125,14 @@ jobs:
           done
           echo "vcan0 is up"
 
-      - name: Run CAN Server Test
+      - name: Run CAN Server and Client Tests
         run: |
           ./build/examples/csp_server -c vcan0 -a 1 -T 10 -v ${{ matrix.csp_version }} &
-          ./build/examples/csp_client -c vcan0 -a 2 -C 1 -t -v ${{ matrix.csp_version }}
-
-      - name: Run CAN Client Test
-        run: |
-          ./build/examples/csp_client -c vcan0 -a 2 -C 1 -T 10 -v ${{ matrix.csp_version }} &
-          ./build/examples/csp_server -c vcan0 -a 1 -t -v ${{ matrix.csp_version }}
+          server_pid=$!
+          result=0
+          ./build/examples/csp_client -c vcan0 -a 2 -C 1 -T 10 -v ${{ matrix.csp_version }} || result=$?
+          wait "$server_pid" || result=$?
+          exit "$result"
 
       - name: Run UDP Server Test
         run: |
