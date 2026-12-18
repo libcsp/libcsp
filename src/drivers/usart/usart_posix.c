@@ -73,6 +73,11 @@ int csp_usart_open(const csp_usart_conf_t * conf, csp_usart_callback_t rx_callba
 	}
 
 	int brate = 0;
+#ifdef __QNX__
+	/* QNX termios takes the numeric rate itself, so any speed the serial
+	 * driver supports can be requested, not only the POSIX Bxxx set. */
+	brate = (speed_t)conf->baudrate;
+#else
 	switch (conf->baudrate) {
 		case 4800:
 			brate = B4800;
@@ -137,6 +142,7 @@ int csp_usart_open(const csp_usart_conf_t * conf, csp_usart_callback_t rx_callba
 			csp_print("%s: Unsupported baudrate: %u\n", __func__, conf->baudrate);
 			return CSP_ERR_INVAL;
 	}
+#endif
 
 	int fd = open(conf->device, O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (fd < 0) {
