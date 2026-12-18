@@ -220,18 +220,11 @@ exit:
 }
 
 static void * receiver(void * params) {
-    const test_options_t * test_opts = (test_options_t *)params;
+    csp_socket_t * sock = params;
     sfp_data_t data;
     csp_crc32_init(&data.crc);
-    csp_conn_t * conn = NULL;
 
-    csp_socket_t sock = {0};
-    sock.opts |= CSP_SO_CRC32REQ;
-    sock.opts |= test_opts->rdp ? CSP_SO_RDPREQ : 0;
-    csp_listen(&sock, 0);
-    csp_bind(&sock, CSP_ANY);
-
-    conn = csp_accept(&sock, TIMEOUT);
+    csp_conn_t * conn = csp_accept(sock, TIMEOUT);
     if (!conn) {
         perr("Failed csp_accept");
         goto exit;
@@ -274,6 +267,14 @@ int main(int argc, char * argv[]) {
     csp_if_lo.is_default = 1;
     csp_if_lo.nexthop = loopback_tx; /* replace default tx function */
 
+    /* The router must be able to queue the first fragment before the receiver runs. */
+    csp_socket_t sock = {0};
+    sock.opts = CSP_SO_CRC32REQ | (test_options.rdp ? CSP_SO_RDPREQ : 0);
+    if (csp_listen(&sock, 0) != CSP_ERR_NONE || csp_bind(&sock, CSP_ANY) != CSP_ERR_NONE) {
+        perr("Failed to set up receiver socket");
+        exit(EXIT_FAILURE);
+    }
+
     pthread_t router_thread;
     if (0 != pthread_create(&router_thread, NULL, router, NULL)) {
         perr("Failed to create thread");
@@ -281,7 +282,7 @@ int main(int argc, char * argv[]) {
     }
 
     pthread_t receiver_thread;
-    if (0 != pthread_create(&receiver_thread, NULL, receiver, &test_options)) {
+    if (0 != pthread_create(&receiver_thread, NULL, receiver, &sock)) {
         perr("Failed to create thread");
         exit(EXIT_FAILURE);
     }
@@ -299,7 +300,6 @@ int main(int argc, char * argv[]) {
         exit(EXIT_FAILURE);
     }
     timeout.tv_sec += test_options.timeout;
-    timeout.tv_nsec = 0;
     if (0 != pthread_timedjoin_np(sender_thread, NULL, &timeout)) {
         perr("Sender timeout");
         exit(EXIT_FAILURE);
@@ -311,7 +311,6 @@ int main(int argc, char * argv[]) {
         exit(EXIT_FAILURE);
     }
     timeout.tv_sec += 2;
-    timeout.tv_nsec = 0;
     if (0 != pthread_timedjoin_np(receiver_thread, NULL, &timeout)) {
         perr("Receiver timeout");
         exit(EXIT_FAILURE);
