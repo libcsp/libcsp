@@ -1,4 +1,4 @@
-#include <check.h>
+#include "csp_test.h"
 #include "../include/csp/csp.h"
 #include "../include/csp/csp_id.h"
 #include "../include/csp/crypto/csp_hmac.h"
@@ -26,10 +26,15 @@ END_TEST
 
 START_TEST(test_hmac_append_include_header)
 {
+	const int version = _i;
 	uint8_t test_data[] = {0x61, 0x62, 0x63}; /* abc */
-	uint8_t expected[] = {0x61, 0x62, 0x63, 0x3c, 0xc7, 0x49, 0x8b};
+	static const uint8_t expected[][CSP_HMAC_LENGTH] = {
+		[1] = {0x58, 0x10, 0x86, 0xcd},
+		[2] = {0x3c, 0xc7, 0x49, 0x8b},
+	};
 	csp_packet_t * packet;
 
+	csp_conf.version = version;
 	csp_init();
 
 	packet = csp_buffer_get_always();
@@ -41,7 +46,7 @@ START_TEST(test_hmac_append_include_header)
 	packet->frame_length += sizeof(test_data);
 
 	csp_hmac_append(packet, true);
-	ck_assert_mem_eq(packet->data, expected, sizeof(expected));
+	ck_assert_mem_eq(packet->data + sizeof(test_data), expected[version], CSP_HMAC_LENGTH);
 
 	csp_hmac_verify(packet, true);
 	ck_assert_mem_eq(packet->data, test_data, sizeof(test_data));
@@ -57,7 +62,7 @@ Suite * hmac_suite(void)
 
 	tc_hmac = tcase_create("append");
 	tcase_add_test(tc_hmac, test_hmac_append_no_header);
-	tcase_add_test(tc_hmac, test_hmac_append_include_header);
+	tcase_add_test_csp_v1_v2(tc_hmac, test_hmac_append_include_header);
 	suite_add_tcase(s, tc_hmac);
 
 	return s;
