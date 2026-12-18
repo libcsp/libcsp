@@ -14,6 +14,7 @@ Suite * hmac_suite(void);
 Suite * route_suite(void);
 Suite * dedup_suite(void);
 Suite * wire_suite(void);
+Suite * kiss_suite(void);
 #if (CSP_HAVE_LIBZMQ)
 Suite * zmqhub_suite(void);
 #endif
@@ -62,6 +63,7 @@ int main(int argc, char *argv[])
 	srunner_add_suite(sr, route_suite());
 	srunner_add_suite(sr, dedup_suite());
 	srunner_add_suite(sr, wire_suite());
+	srunner_add_suite(sr, kiss_suite());
 #if (CSP_HAVE_LIBZMQ)
 	srunner_add_suite(sr, zmqhub_suite());
 #endif
