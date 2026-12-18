@@ -6,7 +6,6 @@ Interfaces
 
     csp_if_can_h
     csp_if_eth_h
-    csp_if_eth_pbuf_h
     csp_if_i2c_h
     csp_if_kiss_h
     csp_if_lo_h
