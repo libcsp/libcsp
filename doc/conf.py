@@ -70,7 +70,7 @@ exclude_patterns = []
 
 # -- API C files -------------------------------------------------------------
 c_autodoc_roots = ['../include/csp']
-c_autodoc_compilation_args = ["-I./../include/"]
+c_autodoc_compilation_args = [f"-I{Path(__file__).resolve().parents[1] / 'include'}"]
 
 # -- Options for HTML output -------------------------------------------------
 
