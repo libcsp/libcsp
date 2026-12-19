@@ -181,7 +181,13 @@ int csp_eth_rx(csp_iface_t * iface, csp_eth_header_t * eth_frame, uint32_t recei
         return CSP_ERR_INVAL;
     }
 
-    csp_id_t csp_id = csp_id_extract(eth_frame->frame_begin);
+    /* The CSP id is only needed when a new packet buffer is created. Read it only if the
+     * received buffer holds a full CSP header, otherwise leave it zeroed (see #1058). */
+    csp_id_t csp_id;
+    memset(&csp_id, 0, sizeof(csp_id));
+    if ((sizeof(csp_eth_header_t) + csp_id_get_header_size()) <= received_len) {
+        csp_id = csp_id_extract(eth_frame->frame_begin);
+    }
 
     csp_packet_t * packet = csp_eth_pbuf_find(ifdata, packet_id, csp_id, task_woken);
 
@@ -213,8 +219,15 @@ int csp_eth_rx(csp_iface_t * iface, csp_eth_header_t * eth_frame, uint32_t recei
         return CSP_ERR_INVAL;
     }
 
+    uint16_t rx_before = packet->rx_count;
     memcpy(packet->frame_begin + packet->rx_count, eth_frame->frame_begin, seg_size);
     packet->rx_count += seg_size;
+
+    /* The CSP header can span several segments. Take the id from the reassembled header
+     * once it is complete, so a short first segment does not leave the id zeroed (see #1058). */
+    if (rx_before < csp_id_get_header_size() && packet->rx_count >= csp_id_get_header_size()) {
+        packet->id = csp_id_extract(packet->frame_begin);
+    }
 
     /* Send packet when fully received */
     if (packet->rx_count < packet->frame_length) {
