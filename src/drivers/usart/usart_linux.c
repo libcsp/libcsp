@@ -59,9 +59,25 @@ static void * usart_rx_thread(void * arg) {
 int csp_usart_write(csp_usart_fd_t fd, const void * data, size_t data_length) {
 
 	if (fd >= 0) {
-		int res = write(fd, data, data_length);
-		if (res >= 0) {
-			return res;
+		const uint8_t * buf = data;
+		size_t written = 0;
+
+		/* A single write() on a tty may accept less than requested and leave
+		 * the remainder untransmitted, so loop over partial writes. */
+		while (written < data_length) {
+			ssize_t res = write(fd, buf + written, data_length - written);
+			if (res <= 0) {
+				if (res < 0 && errno == EINTR) {
+					continue;
+				}
+				break;
+			}
+			written += (size_t)res;
+		}
+
+		/* A zero-length write succeeds, as it does for write(2). */
+		if (written > 0 || data_length == 0) {
+			return (int)written;
 		}
 	}
 	return CSP_ERR_TX;  // best matching CSP error code.
