@@ -112,6 +112,7 @@ static void * client(void * param) {
 		if (packet == NULL) {
 			csp_print("Failed to get buffer\n");
 			csp_close(conn);
+			continue;
 		}
 
 		/* 3. Copy data to packet */
