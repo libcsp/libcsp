@@ -39,11 +39,14 @@ int csp_bin_sem_wait(csp_bin_sem_t * sem, unsigned int timeout) {
 	}
 	uint32_t notified = ulTaskNotifyTake(pdTRUE, timeout);
 
-	/* A post that comes after the take and before this line still
-	 * notifies the task. The next wait takes that notification. */
 	vTaskSuspendAll();
 	sem->waiter = NULL;
 	(void)xTaskResumeAll();
+
+	/* Collect any notification delivered between the take and waiter cleanup. */
+	if (ulTaskNotifyTake(pdTRUE, 0) != 0) {
+		notified = 1;
+	}
 
 	if (notified >= 1) {
 		return CSP_SEMAPHORE_OK;
