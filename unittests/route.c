@@ -129,7 +129,12 @@ START_TEST(test_drop_external_loopback_addr)
 	csp_route_work();
 	ck_assert_ptr_null(csp_recvfrom(&sock, 0));
 
-	ck_assert_int_eq(fake_iface.drop, 2);
+	/* Loopback source only, to a non-loopback destination */
+	inject_from_fake(0, 5);
+	csp_route_work();
+	ck_assert_ptr_null(csp_recvfrom(&sock, 0));
+
+	ck_assert_int_eq(fake_iface.drop, 3);
 
 	/* Packets sent to self still go through the loopback interface */
 	send_to_self();
