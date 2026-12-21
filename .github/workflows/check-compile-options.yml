@@ -37,3 +37,31 @@ jobs:
         run: |
           meson setup ${{ matrix.options }} builddir
           meson compile -C builddir/
+
+  check-compile-options-cmake:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+        options:
+          - "-DCSP_ENABLE_CSP_PRINT=OFF -DCSP_PRINT_STDIO=OFF"
+          - "-DCSP_ENABLE_CSP_PRINT=OFF -DCSP_PRINT_STDIO=ON"
+          - "-DCSP_ENABLE_CSP_PRINT=ON  -DCSP_PRINT_STDIO=OFF"
+          - "-DCSP_ENABLE_CSP_PRINT=ON  -DCSP_PRINT_STDIO=ON"
+          - "-DCSP_REPRODUCIBLE_BUILDS=ON"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Setup packages on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install libzmq3-dev libsocketcan-dev ninja-build cmake
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build with compile time options
+        # Meson builds the examples by default, CMake only when asked
+        run: |
+          cmake -G Ninja -B builddir -DCSP_BUILD_SAMPLES=ON ${{ matrix.options }}
+          cmake --build builddir
