@@ -14,6 +14,7 @@
 #include <net/if.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/can/raw.h>
 #include <libsocketcan.h>
 
@@ -277,26 +278,46 @@ static int csp_can_socketcan_add_alias(void * driver_data, uint16_t addr) {
 	return 0;
 }
 
-static void socketcan_set_canfd_profile(const char * device) {
+/* A virtual link, such as vcan, sits under /sys/devices/virtual */
+static bool socketcan_is_virtual(const char * device) {
+	static const char prefix[] = "/sys/devices/virtual/";
+	char path[PATH_MAX];
+	char real[PATH_MAX];
+
+	snprintf(path, sizeof(path), "/sys/class/net/%s", device);
+
+	return (realpath(path, real) != NULL) && (strncmp(real, prefix, sizeof(prefix) - 1) == 0);
+}
+
+static int socketcan_set_canfd_profile(const char * device) {
 #if (CSP_HAVE_LIBSOCKETCAN_CANFD)
 	struct can_bittiming bt = {0};
 	struct can_bittiming dbt = {0};
 
+	/* A virtual link has no controller to set up */
+	if (socketcan_is_virtual(device)) {
+		return CSP_ERR_NONE;
+	}
+
 	/* Leave a link that already runs the profile alone */
 	if ((can_get_bittiming(device, &bt) == 0) && (bt.bitrate == CSP_CANFD_BITRATE) &&
 		(can_get_data_bittiming(device, &dbt) == 0) && (dbt.bitrate == CSP_CANFD_DATA_BITRATE)) {
-		return;
+		return CSP_ERR_NONE;
 	}
 
 	/* Set interface up - this may require increased OS privileges */
 	bt = (struct can_bittiming){.bitrate = CSP_CANFD_BITRATE};
 	dbt = (struct can_bittiming){.bitrate = CSP_CANFD_DATA_BITRATE};
-	can_do_stop(device);
-	can_set_canfd_bittiming(device, &bt, &dbt);
-	can_set_restart_ms(device, 100);
-	can_do_start(device);
+	int res = can_do_stop(device);
+	res |= can_set_canfd_bittiming(device, &bt, &dbt);
+	/* Return deliberately ignored: not every controller can restart from bus off */
+	(void)can_set_restart_ms(device, 100);
+	res |= can_do_start(device);
+
+	return (res == 0) ? CSP_ERR_NONE : CSP_ERR_DRIVER;
 #else
 	(void)device;
+	return CSP_ERR_NONE;
 #endif
 }
 
@@ -340,7 +361,12 @@ static int socketcan_open_and_add_interface(const char * device, const char * if
 			break;
 		case CSP_CAN_MODE_FD:
 			csp_print("INIT %s: device: [%s], bitrate: %d/%d, promisc: %d\n", ifname, device, CSP_CANFD_BITRATE, CSP_CANFD_DATA_BITRATE, promisc);
-			socketcan_set_canfd_profile(device);
+			if (socketcan_set_canfd_profile(device) != CSP_ERR_NONE) {
+				csp_print("%s[%s]: device: [%s] could not be set up for CAN FD, set it up with e.g.:\n"
+						  "  ip link set %s up type can bitrate %d dbitrate %d fd on restart-ms 100\n",
+						  __func__, ifname, device, device, CSP_CANFD_BITRATE, CSP_CANFD_DATA_BITRATE);
+				return CSP_ERR_DRIVER;
+			}
 			break;
 	}
 
@@ -387,9 +413,33 @@ static int socketcan_open_and_add_interface(const char * device, const char * if
 	int ifindex = ifr.ifr_ifindex;
 
 	if (mode == CSP_CAN_MODE_FD) {
+		const bool down = (ioctl(ctx->socket, SIOCGIFFLAGS, &ifr) == 0) && !(ifr.ifr_flags & IFF_UP);
+
+		/* A virtual link carries CAN FD frames by its MTU, which can only be set while it is down */
+		if (down && socketcan_is_virtual(device) &&
+			(ioctl(ctx->socket, SIOCGIFMTU, &ifr) == 0) && (ifr.ifr_mtu < (int)CANFD_MTU)) {
+			ifr.ifr_mtu = CANFD_MTU;
+			/* Return deliberately ignored: the MTU is checked next */
+			(void)ioctl(ctx->socket, SIOCSIFMTU, &ifr);
+		}
+
 		/* The link MTU tells if it can carry CAN FD frames (CAN XL links can too) */
 		if ((ioctl(ctx->socket, SIOCGIFMTU, &ifr) < 0) || (ifr.ifr_mtu < (int)CANFD_MTU)) {
 			csp_print("%s[%s]: device: [%s] is not in CAN FD mode, set it up with e.g.:\n"
+					  "  ip link set %s up type can bitrate %d dbitrate %d fd on restart-ms 100\n",
+					  __func__, ctx->name, device, device, CSP_CANFD_BITRATE, CSP_CANFD_DATA_BITRATE);
+			socketcan_free(ctx);
+			return CSP_ERR_INVAL;
+		}
+
+		/* Start a link that is down - this may require increased OS privileges */
+		if (down) {
+			/* Return deliberately ignored: the link is checked next */
+			(void)can_do_start(device);
+		}
+
+		if ((ioctl(ctx->socket, SIOCGIFFLAGS, &ifr) < 0) || !(ifr.ifr_flags & IFF_UP)) {
+			csp_print("%s[%s]: device: [%s] is down, set it up with e.g.:\n"
 					  "  ip link set %s up type can bitrate %d dbitrate %d fd on restart-ms 100\n",
 					  __func__, ctx->name, device, device, CSP_CANFD_BITRATE, CSP_CANFD_DATA_BITRATE);
 			socketcan_free(ctx);

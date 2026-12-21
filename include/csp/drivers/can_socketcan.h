@@ -34,9 +34,13 @@ int csp_can_socketcan_open_and_add_interface(const char * device, const char * i
  * Open CAN FD socket and add CSP interface.
  *
  * Uses the fixed CAN FD profile from csp_if_canfd.h. With libsocketcan newer
- * than v0.0.12 the link is set to this profile if it is not already, which may
- * require increased OS privileges. Otherwise set the link up first, e.g. with
- * ``ip link set can0 up type can bitrate 1000000 dbitrate 4000000 fd on``.
+ * than v0.0.12 a link that does not have this profile is set to it and
+ * started, which may require increased OS privileges, and opening fails if
+ * that does not succeed. Otherwise set the link up first, e.g. with
+ * ``ip link set can0 up type can bitrate 1000000 dbitrate 4000000 fd on``,
+ * the bit rates of the link are then not checked. A virtual link, such as
+ * vcan, has no bit rates, it is set to the CAN FD MTU when it is down. A link
+ * that is down is started, and opening fails if it stays down.
  *
  * @param[in] device CAN device name (Linux device).
  * @param[in] ifname CSP interface name, use NULL for #CSP_IF_CANFD_DEFAULT_NAME.
