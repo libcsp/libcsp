@@ -23,12 +23,14 @@ jobs:
           - "-D enable_csp_print=true  -D print_stdio=false"
           - "-D enable_csp_print=true  -D print_stdio=true"
           - "-D enable_reproducible_builds=true"
+          # Optional features off, with their sizes set to 0
+          - "-D use_rdp=false -D use_hmac=false -D use_promisc=false -D use_rtable=false -D rdp_max_window=0 -D rtable_size=0 -D enable_python3_bindings=true"
     runs-on: ${{ matrix.os }}
     steps:
       - name: Setup packages on Linux
         run: |
           sudo apt-get update
-          sudo apt-get install libzmq3-dev libsocketcan-dev ninja-build meson
+          sudo apt-get install libzmq3-dev libsocketcan-dev ninja-build meson python3-dev
 
       - name: Checkout
         uses: actions/checkout@v7
@@ -50,12 +52,14 @@ jobs:
           - "-DCSP_ENABLE_CSP_PRINT=ON  -DCSP_PRINT_STDIO=OFF"
           - "-DCSP_ENABLE_CSP_PRINT=ON  -DCSP_PRINT_STDIO=ON"
           - "-DCSP_REPRODUCIBLE_BUILDS=ON"
+          # Optional features off, with their sizes set to 0
+          - "-DCSP_USE_RDP=OFF -DCSP_USE_HMAC=OFF -DCSP_USE_PROMISC=OFF -DCSP_USE_RTABLE=OFF -DCSP_RDP_MAX_WINDOW=0 -DCSP_RTABLE_SIZE=0 -DCSP_ENABLE_PYTHON3_BINDINGS=ON"
     runs-on: ${{ matrix.os }}
     steps:
       - name: Setup packages on Linux
         run: |
           sudo apt-get update
-          sudo apt-get install libzmq3-dev libsocketcan-dev ninja-build cmake
+          sudo apt-get install libzmq3-dev libsocketcan-dev ninja-build cmake python3-dev
 
       - name: Checkout
         uses: actions/checkout@v7
