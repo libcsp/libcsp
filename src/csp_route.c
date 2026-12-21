@@ -226,6 +226,10 @@ int csp_route_work(void) {
 
 	csp_input_hook(input.iface, packet);
 
+	/* Count the message */
+	input.iface->rx++;
+	input.iface->rxbytes += packet->length;
+
 	/* The loopback address is reserved for the local node. A packet
 	 * received on any other interface must not use it as source or
 	 * destination, otherwise replies are looped back to the node itself */
@@ -235,10 +239,6 @@ int csp_route_work(void) {
 		csp_buffer_free(packet);
 		return CSP_ERR_NONE;
 	}
-
-	/* Count the message */
-	input.iface->rx++;
-	input.iface->rxbytes += packet->length;
 
 	/* The packet is to me, if the address matches that of any interface,
 	 * or the address matches the broadcast address of the incoming interface */
