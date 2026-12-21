@@ -1406,6 +1406,24 @@ PyMODINIT_FUNC PyInit_libcsp_py3(void) {
 	PyModule_AddIntConstant(m, "CSP_ERR_CRC32", CSP_ERR_CRC32);
 	PyModule_AddIntConstant(m, "CSP_ERR_SFP", CSP_ERR_SFP);
 
+	/* csp/autoconfig.h - sizes and limits */
+	PyModule_AddIntConstant(m, "CSP_BUFFER_SIZE", CSP_BUFFER_SIZE);
+	PyModule_AddIntConstant(m, "CSP_BUFFER_COUNT", CSP_BUFFER_COUNT);
+	PyModule_AddIntConstant(m, "CSP_CONN_MAX", CSP_CONN_MAX);
+	PyModule_AddIntConstant(m, "CSP_CONN_RXQUEUE_LEN", CSP_CONN_RXQUEUE_LEN);
+	PyModule_AddIntConstant(m, "CSP_QFIFO_LEN", CSP_QFIFO_LEN);
+	PyModule_AddIntConstant(m, "CSP_PORT_MAX_BIND", CSP_PORT_MAX_BIND);
+	PyModule_AddIntConstant(m, "CSP_RDP_MAX_WINDOW", CSP_RDP_MAX_WINDOW);
+	PyModule_AddIntConstant(m, "CSP_RTABLE_SIZE", CSP_RTABLE_SIZE);
+
+	/* csp/autoconfig.h - enabled features */
+	PyModule_AddIntConstant(m, "CSP_USE_RDP", CSP_USE_RDP);
+	PyModule_AddIntConstant(m, "CSP_USE_HMAC", CSP_USE_HMAC);
+	PyModule_AddIntConstant(m, "CSP_USE_PROMISC", CSP_USE_PROMISC);
+	PyModule_AddIntConstant(m, "CSP_USE_RTABLE", CSP_USE_RTABLE);
+	PyModule_AddIntConstant(m, "CSP_BUFFER_ZERO_CLEAR", CSP_BUFFER_ZERO_CLEAR);
+	PyModule_AddIntConstant(m, "CSP_ENABLE_KISS_CRC", CSP_ENABLE_KISS_CRC);
+
 	/* misc */
 	PyModule_AddIntConstant(m, "CSP_NO_VIA_ADDRESS", CSP_NO_VIA_ADDRESS);
 	PyModule_AddIntConstant(m, "CSP_MAX_TIMEOUT", CSP_MAX_TIMEOUT);
