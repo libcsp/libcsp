@@ -226,7 +226,9 @@ static int csp_can_socketcan_set_promisc(const bool promisc, can_context_t * ctx
 			num_filters = 3;
 			filter[0].can_id = ctx->iface.addr << CFP2_DST_OFFSET;
 			filter[0].can_mask = CFP2_DST_MASK << CFP2_DST_OFFSET;
-			filter[1].can_id = ((1 << (csp_id_get_host_bits() - ctx->iface.netmask)) - 1) << CFP2_DST_OFFSET;
+			/* Broadcast address of the subnet (L3) */
+			const uint16_t hostmask = (1 << (csp_id_get_host_bits() - ctx->iface.netmask)) - 1;
+			filter[1].can_id = (ctx->iface.addr | hostmask) << CFP2_DST_OFFSET;
 			filter[1].can_mask = CFP2_DST_MASK << CFP2_DST_OFFSET;
 			filter[2].can_id = 0x3FFF << CFP2_DST_OFFSET;
 			filter[2].can_mask = CFP2_DST_MASK << CFP2_DST_OFFSET;
@@ -322,7 +324,7 @@ static int socketcan_remove_interface(can_context_t * ctx) {
 	return CSP_ERR_INVAL;
 }
 
-static int socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, int bitrate, csp_can_mode_t mode, bool promisc, csp_iface_t ** return_iface) {
+static int socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, uint16_t netmask, int bitrate, csp_can_mode_t mode, bool promisc, csp_iface_t ** return_iface) {
 
 	switch (mode) {
 		case CSP_CAN_MODE_CLASSIC:
@@ -352,6 +354,8 @@ static int socketcan_open_and_add_interface(const char * device, const char * if
 	strncpy(ctx->name, ifname, sizeof(ctx->name) - 1);
 	ctx->iface.name = ctx->name;
 	ctx->iface.addr = node_id;
+	/* The receive filter needs the netmask */
+	ctx->iface.netmask = netmask;
 	ctx->iface.interface_data = &ctx->ifdata;
 	ctx->iface.driver_data = ctx;
 	switch (mode) {
@@ -448,15 +452,15 @@ int csp_can_socketcan_open_and_add_interface(const char * device, const char * i
 		ifname = CSP_IF_CAN_DEFAULT_NAME;
 	}
 
-	return socketcan_open_and_add_interface(device, ifname, node_id, bitrate, CSP_CAN_MODE_CLASSIC, promisc, return_iface);
+	return socketcan_open_and_add_interface(device, ifname, node_id, 0, bitrate, CSP_CAN_MODE_CLASSIC, promisc, return_iface);
 }
 
-int csp_canfd_socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, bool promisc, csp_iface_t ** return_iface) {
+int csp_canfd_socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, uint16_t netmask, bool promisc, csp_iface_t ** return_iface) {
 	if (ifname == NULL) {
 		ifname = CSP_IF_CANFD_DEFAULT_NAME;
 	}
 
-	return socketcan_open_and_add_interface(device, ifname, node_id, 0, CSP_CAN_MODE_FD, promisc, return_iface);
+	return socketcan_open_and_add_interface(device, ifname, node_id, netmask, 0, CSP_CAN_MODE_FD, promisc, return_iface);
 }
 
 csp_iface_t * csp_can_socketcan_init(const char * device, unsigned int node_id, int bitrate, bool promisc) {

@@ -41,12 +41,14 @@ int csp_can_socketcan_open_and_add_interface(const char * device, const char * i
  * @param[in] device CAN device name (Linux device).
  * @param[in] ifname CSP interface name, use NULL for #CSP_IF_CANFD_DEFAULT_NAME.
  * @param[in] node_id CSP address of the interface.
+ * @param[in] netmask subnet mask of the interface, used to receive the
+ * broadcast of the subnet when not promisc.
  * @param[in] promisc if true, receive all CAN frames, otherwise only frames
- * for this node.
+ * for this node and broadcasts.
  * @param[out] return_iface the added interface.
  * @return #CSP_ERR_NONE on success, otherwise an error code.
  */
-int csp_canfd_socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, bool promisc, csp_iface_t ** return_iface);
+int csp_canfd_socketcan_open_and_add_interface(const char * device, const char * ifname, unsigned int node_id, uint16_t netmask, bool promisc, csp_iface_t ** return_iface);
 
 /**
  * Initialize socketcan and add CSP interface.

@@ -159,7 +159,7 @@ static void csp_yaml_end_if(struct data_s * data, unsigned int * dfl_addr) {
 			return;
 		}
 
-		int error = csp_canfd_socketcan_open_and_add_interface(data->device, data->name, addr, true, &iface);
+		int error = csp_canfd_socketcan_open_and_add_interface(data->device, data->name, addr, atoi(data->netmask), true, &iface);
 		if (error != CSP_ERR_NONE) {
 			csp_print("failed to add CAN FD interface [%s], error: %d", data->device, error);
 			return;

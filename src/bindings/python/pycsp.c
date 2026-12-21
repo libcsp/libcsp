@@ -1077,13 +1077,11 @@ static PyObject * pycsp_canfd_socketcan_init(PyObject * self, PyObject * args) {
 	}
 
 	csp_iface_t *iface;
-	int res = csp_canfd_socketcan_open_and_add_interface(ifc, CSP_IF_CANFD_DEFAULT_NAME, addr, promisc, &iface);
+	int res = csp_canfd_socketcan_open_and_add_interface(ifc, CSP_IF_CANFD_DEFAULT_NAME, addr, mask, promisc, &iface);
 	if (res != CSP_ERR_NONE) {
 		return PyErr_Error("csp_canfd_socketcan_open_and_add_interface()", res);
 	}
 	iface->is_default = is_default;
-	iface->addr = addr;
-	iface->netmask = mask;
 
 	Py_RETURN_NONE;
 }
