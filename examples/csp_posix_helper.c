@@ -2,7 +2,34 @@
 
 #include <csp/csp.h>
 #include <csp/csp_debug.h>
+#include <csp/csp_hooks.h>
 #include <pthread.h>
+#include <unistd.h>
+#include <sys/reboot.h>
+
+int example_allow_reboot = 0;
+
+/* Replace the library hooks, so that running an example, e.g. in CI,
+ * does not sync, reboot or halt the host unless asked to */
+void csp_reboot_hook(void) {
+	if (!example_allow_reboot) {
+		csp_print("Reboot request ignored: the examples no longer reboot by default.\n"
+		          "Run csp_server with --allow-reboot to reboot the host.\n");
+		return;
+	}
+	sync();
+	reboot(RB_AUTOBOOT);
+}
+
+void csp_shutdown_hook(void) {
+	if (!example_allow_reboot) {
+		csp_print("Shutdown request ignored: the examples no longer halt by default.\n"
+		          "Run csp_server with --allow-reboot to halt the host.\n");
+		return;
+	}
+	sync();
+	reboot(RB_HALT_SYSTEM);
+}
 
 int csp_pthread_create(void * (*routine)(void *)) {
 
