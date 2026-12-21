@@ -113,6 +113,7 @@ static struct option long_options[] = {
 	{"protocol-version", required_argument, 0, 'v'},
     {"test-mode", no_argument, 0, 't'},
     {"test-mode-with-sec", required_argument, 0, 'T'},
+    {"allow-reboot", no_argument, &example_allow_reboot, 1},
     {"help", no_argument, 0, 'h'},
     {0, 0, 0, 0}
 };
@@ -137,6 +138,7 @@ static void print_help(void) {
 				  " -v <version>     set protocol version\n"
 				  " -t               enable test mode\n"
 				  " -T <duration>    enable test mode with running time in seconds\n"
+				  " --allow-reboot   reboot or halt the host on request\n"
 				  " -h               print help\n");
 	}
 }

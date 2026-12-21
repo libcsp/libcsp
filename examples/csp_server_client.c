@@ -93,7 +93,7 @@ static void * client(void * param) {
 		csp_print("Ping address: %u, result %d [mS]\n", server_address, result);
         (void) result;
 
-		/* Send reboot request to server, the server has no actual implementation of csp_sys_reboot() and fails to reboot */
+		/* Send reboot request to server, which only prints a message */
 		csp_reboot(server_address);
 		csp_print("reboot system request sent to address: %u\n", server_address);
 
