@@ -155,7 +155,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "CYGWIN")
 endif()
 
 if(${CSP_ENABLE_PYTHON3_BINDINGS})
-  find_package(Python3 COMPONENTS Development.Module)
+  find_package(Python3 COMPONENTS Interpreter Development.Module)
   if(Python3_Development.Module_FOUND)
     Python3_add_library(libcsp_py3 MODULE WITH_SOABI src/bindings/python/pycsp.c)
     add_compile_options(-Wno-missing-prototypes -Wno-unused-parameter)
