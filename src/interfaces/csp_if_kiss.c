@@ -41,32 +41,48 @@ int csp_kiss_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet, int fr
 	/* Save the outgoing id in the buffer */
 	csp_id_prepend(packet);
 
-	/* Transmit data */
+	/* Transmit data. Unescaped bytes are passed to the driver in runs, escape
+	 * sequences are written separately. */
 	const unsigned char start[] = {FEND, TNC_DATA};
 	const unsigned char esc_end[] = {FESC, TFEND};
 	const unsigned char esc_esc[] = {FESC, TFESC};
 	const unsigned char * data = packet->frame_begin;
+	const unsigned char * end = data + packet->frame_length;
 
 	if (ifdata->tx_func(driver, start, sizeof(start)) != CSP_ERR_NONE) {
 		goto tx_err;
 	}
 
-	for (unsigned int i = 0; i < packet->frame_length; i++, ++data) {
-		if (*data == FEND) {
+	while (data < end) {
+		const unsigned char * next = data;
+
+		/* Find the next byte that needs escaping */
+		while (next < end && *next != FEND && *next != FESC) {
+			next++;
+		}
+
+		/* Write the unescaped run */
+		if (next > data) {
+			if (ifdata->tx_func(driver, data, next - data) != CSP_ERR_NONE) {
+				goto tx_err;
+			}
+		}
+
+		if (next == end) {
+			break;
+		}
+
+		if (*next == FEND) {
 			if (ifdata->tx_func(driver, esc_end, sizeof(esc_end)) != CSP_ERR_NONE) {
 				goto tx_err;
 			}
-			continue;
-		}
-		if (*data == FESC) {
+		} else {
 			if (ifdata->tx_func(driver, esc_esc, sizeof(esc_esc)) != CSP_ERR_NONE) {
 				goto tx_err;
 			}
-			continue;
 		}
-		if (ifdata->tx_func(driver, data, 1) != CSP_ERR_NONE) {
-			goto tx_err;
-		}
+
+		data = next + 1;
 	}
 	const unsigned char stop[] = {FEND};
 	if (ifdata->tx_func(driver, stop, sizeof(stop)) != CSP_ERR_NONE) {
