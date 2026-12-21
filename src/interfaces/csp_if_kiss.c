@@ -90,7 +90,9 @@ void csp_kiss_rx(csp_iface_t * iface, const uint8_t * buf, size_t len, void * px
 		uint8_t inputbyte = *buf++;
 
 		/* If packet was too long */
-		if (ifdata->rx_length > ifdata->max_rx_length) {
+		/* One byte is stored below when rx_length == max_rx_length, so the
+		 * buffer is already full at that point; reset before storing. */
+		if (ifdata->rx_length >= ifdata->max_rx_length) {
 			//csp_log_warn("KISS RX overflow");
 			iface->rx_error++;
 			ifdata->rx_mode = KISS_MODE_NOT_STARTED;
