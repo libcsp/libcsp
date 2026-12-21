@@ -1,4 +1,5 @@
 #include <csp/csp_hooks.h>
+#include "csp_macro.h"
 
 #include <unistd.h>
 #include <sys/sysinfo.h>
@@ -22,7 +23,7 @@ unsigned int csp_ps_hook(csp_packet_t * packet) {
 	return 0;
 }
 
-void csp_reboot_hook(void) {
+__weak void csp_reboot_hook(void) {
 #ifdef __CYGWIN__
     csp_print("HALTED - Please reboot\n");
     while (true)
@@ -33,7 +34,7 @@ void csp_reboot_hook(void) {
 #endif
 }
 
-void csp_shutdown_hook(void) {
+__weak void csp_shutdown_hook(void) {
 #ifdef __CYGWIN__
     csp_print("HALTED - Please power off\n");
     while (true)
