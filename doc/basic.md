@@ -178,6 +178,11 @@ broken down into following steps:
 >     into a number of CAN frames (8 bytes) and forwards them to the
 >     driver.
 
+`csp_connect()` selects the local source port for a connection. For a
+connectionless request to a built-in service, pass the client's application
+port as `src_port` to `csp_sendto()`. Bind a connectionless socket to that port
+if you expect a reply.
+
 ## Receive
 
 The data flow from the driver to the application, can basically be
