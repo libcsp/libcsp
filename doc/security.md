@@ -1,10 +1,29 @@
 # Security model and deployment assumptions
 
-libcsp provides networking and management building blocks for embedded systems.
-Applications and deployments decide which peers can reach a node, which services
-the node handles, and which link or network protections are required. A service
-must not be treated as an authentication or authorization boundary unless its
-documentation explicitly defines it as one.
+libcsp is designed for embedded systems on networks of trusted peers.
+Applications choose which services to expose. Deployments control which peers
+can reach those services. Treat a service as an authentication or authorization
+boundary only when its documentation defines that role.
+
+(deployment-trust-boundaries)=
+## Links across trust boundaries
+
+When CSP traffic crosses a trust boundary, use a link or tunnel that
+authenticates peers and verifies the integrity of the CSP header and payload.
+Verify incoming traffic before forwarding it into a trusted network. Use
+authenticated encryption when traffic requires confidentiality. Enable replay
+protection when receivers must reject repeated packets.
+
+Use network isolation, routing restrictions, or gateway access controls to
+limit which peers can reach management services. Place peers from different
+trust domains on separate network segments. Allow only required traffic between
+segments.
+
+## Legacy HMAC
+
+The built-in packet HMAC authenticates only the CSP payload in both CSP 1 and
+CSP 2. With HMAC support enabled, `CSP_SO_HMACREQ` requires a valid payload tag
+for packets delivered to a socket or connection that uses the option.
 
 (cmp-peek-and-poke)=
 ## CMP PEEK and POKE
@@ -25,12 +44,6 @@ operations, it may be able to read sensitive memory, modify memory, crash the
 target, or otherwise compromise the node. Applications must not expose these
 operations to untrusted peers and rely on the CMP handler to reject unauthorized
 memory access.
-
-When a CSP network crosses trust boundaries, the deployment must restrict
-access using protections appropriate to its architecture. These may include
-network isolation, routing restrictions, hardened gateways or firewalls,
-authenticated or encrypted links, or other external controls. libcsp does not
-require one universal deployment mechanism.
 
 `csp_service_handler()` handles packets sent to the CMP port and dispatches PEEK
 and POKE requests. Consequently, an application that accepts the CMP port and
