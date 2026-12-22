@@ -2,8 +2,10 @@
 #include <string.h>
 
 #include "../include/csp/csp.h"
+#include "../include/csp/csp_crc32.h"
 #include "../include/csp/csp_id.h"
 #include "../include/csp/interfaces/csp_if_can.h"
+#include "../include/csp/interfaces/csp_if_kiss.h"
 
 typedef struct {
 	unsigned int frame_count;
@@ -105,6 +107,39 @@ START_TEST(test_cfp2_can_golden_vector)
 }
 END_TEST
 
+#if CSP_ENABLE_KISS_CRC
+static int count_kiss_bytes(void * driver_data, const uint8_t * data, size_t len) {
+	size_t * written = driver_data;
+	(void)data;
+	*written += len;
+	return CSP_ERR_NONE;
+}
+
+START_TEST(test_kiss_crc_capacity)
+{
+	size_t written = 0;
+	csp_kiss_interface_data_t ifdata = {.tx_func = count_kiss_bytes};
+	csp_iface_t iface = {.interface_data = &ifdata, .driver_data = &written};
+
+	csp_init();
+	int available = csp_buffer_remaining();
+	csp_packet_t * packet = csp_buffer_get(0);
+	ck_assert_ptr_nonnull(packet);
+	memset(packet->data, 0, sizeof(packet->data));
+	packet->length = sizeof(packet->data) - sizeof(csp_crc32_t) + 1;
+	ck_assert_int_eq(csp_kiss_tx(&iface, 0, packet, 1), CSP_ERR_TX);
+	ck_assert_uint_eq(written, 0);
+	ck_assert_int_eq(csp_buffer_remaining(), available - 1);
+
+	/* The caller still owns the packet. Retry with room for the checksum. */
+	packet->length = sizeof(packet->data) - sizeof(csp_crc32_t);
+	ck_assert_int_eq(csp_kiss_tx(&iface, 0, packet, 1), CSP_ERR_NONE);
+	ck_assert_uint_gt(written, 0);
+	ck_assert_int_eq(csp_buffer_remaining(), available);
+}
+END_TEST
+#endif
+
 Suite * wire_suite(void) {
 	Suite * s = suite_create("Wire format");
 	TCase * tc = tcase_create("golden vectors");
@@ -112,6 +147,12 @@ Suite * wire_suite(void) {
 	tcase_add_test(tc, test_csp_v2_header_golden_vector);
 	tcase_add_test(tc, test_cfp2_can_golden_vector);
 	suite_add_tcase(s, tc);
+
+#if CSP_ENABLE_KISS_CRC
+	TCase * kiss = tcase_create("KISS transmit");
+	tcase_add_test(kiss, test_kiss_crc_capacity);
+	suite_add_tcase(s, kiss);
+#endif
 
 	return s;
 }
