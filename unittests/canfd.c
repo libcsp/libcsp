@@ -254,6 +254,41 @@ START_TEST(test_canfd_rx_rejects_oversized_frame)
 }
 END_TEST
 
+/* A packet that lost its last frame must not be merged with the next packet
+ * using the same CFP2 connection id. */
+START_TEST(test_canfd_begin_discards_partial_packet)
+{
+	/* CSP 2.0 header extension: src 5, sport 20 and dport 11 or VBUS_TEST_PORT */
+	uint8_t partial[CSP_CANFD_FRAME_SIZE] = {0x00, 0x14, 0xb5, 0x00};
+	static const uint8_t complete[] = {0x00, 0x14, 0xa5, 0x00, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee, 0xee};
+
+	vbus_setup(true);
+	const int buffers_before = csp_buffer_remaining();
+	memset(&partial[4], 0xaa, sizeof(partial) - 4);
+
+	const uint32_t begin = ((uint32_t)CSP_PRIO_NORM << CFP2_PRIO_OFFSET) |
+						   ((uint32_t)rx_iface.addr << CFP2_DST_OFFSET) |
+						   ((uint32_t)5 << CFP2_SENDER_OFFSET) |
+						   ((uint32_t)CFP2_BEGIN_MASK << CFP2_BEGIN_OFFSET);
+	const uint32_t end = (uint32_t)CFP2_END_MASK << CFP2_END_OFFSET;
+
+	/* The first frame of a 2 frame packet, then a whole packet in one frame */
+	ck_assert_int_eq(csp_canfd_rx(&rx_iface, begin, partial, sizeof(partial), 0, NULL), CSP_ERR_NONE);
+	ck_assert_int_eq(csp_canfd_rx(&rx_iface, begin | end, complete, sizeof(complete), 0, NULL), CSP_ERR_NONE);
+
+	ck_assert_int_eq(csp_route_work(), CSP_ERR_NONE);
+	csp_packet_t * packet = csp_recvfrom(&vbus_sock, 0);
+	ck_assert_ptr_nonnull(packet);
+	ck_assert_uint_eq(packet->id.dport, VBUS_TEST_PORT);
+	ck_assert_uint_eq(packet->length, sizeof(complete) - 4);
+	ck_assert_mem_eq(packet->data, &complete[4], sizeof(complete) - 4);
+	ck_assert_uint_eq(rx_iface.frame, 1);
+
+	csp_buffer_free(packet);
+	ck_assert_int_eq(csp_buffer_remaining(), buffers_before);
+}
+END_TEST
+
 START_TEST(test_canfd_requires_version2)
 {
 	static csp_iface_t iface;
@@ -283,6 +318,7 @@ Suite * canfd_suite(void) {
 	tcase_add_test(tc, test_canfd_end_to_end);
 	tcase_add_test(tc, test_canfd_small_fragments);
 	tcase_add_test(tc, test_canfd_rx_rejects_oversized_frame);
+	tcase_add_test(tc, test_canfd_begin_discards_partial_packet);
 	tcase_add_test(tc, test_canfd_requires_version2);
 
 	suite_add_tcase(s, tc);

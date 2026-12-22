@@ -147,6 +147,14 @@ int csp_canfd_rx(csp_iface_t * iface, uint32_t id, const uint8_t * data, uint8_t
 
 	/* Bind incoming frame to a packet buffer */
 	csp_packet_t * packet = csp_can_pbuf_find(ifdata, id, CFP2_ID_CONN_MASK, task_woken);
+
+	/* A BEGIN frame always starts a new packet */
+	if ((packet != NULL) && (id & (CFP2_BEGIN_MASK << CFP2_BEGIN_OFFSET))) {
+		csp_can_pbuf_free(ifdata, packet, 1, task_woken);
+		iface->frame++;
+		packet = NULL;
+	}
+
 	if (packet == NULL) {
 		if (id & (CFP2_BEGIN_MASK << CFP2_BEGIN_OFFSET)) {
 
