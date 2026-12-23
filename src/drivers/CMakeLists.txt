@@ -6,7 +6,7 @@ if(LIBSOCKETCAN_FOUND)
     ${csp_inc}
     ${LIBSOCKETCAN_INCLUDE_DIRS})
   target_link_libraries(driver_can PRIVATE csp_common
-    ${LIBSOCKETCAN_LIBRARIES})
+    ${LIBSOCKETCAN_LINK_LIBRARIES})
   target_link_libraries(csp PRIVATE driver_can)
   if(BUILD_SHARED_LIBS)
     set_property(TARGET driver_can PROPERTY POSITION_INDEPENDENT_CODE ON)
