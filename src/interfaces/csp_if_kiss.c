@@ -35,7 +35,9 @@ int csp_kiss_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet, int fr
 
 #if CSP_ENABLE_KISS_CRC
 	/* Add CRC32 checksum */
-	csp_crc32_append(packet);
+	if (csp_crc32_append(packet) != CSP_ERR_NONE) {
+		goto tx_err;
+	}
 #endif
 
 	/* Save the outgoing id in the buffer */
