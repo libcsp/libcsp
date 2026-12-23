@@ -343,6 +343,8 @@ void csp_bridge_work(void);
  * Handle CSP service request.
  * If the given packet is a service-request (the destination port matches one of CSP service ports #csp_service_port_t),
  * the packet will be processed by the specific CSP service handler.
+ * A request whose source port is a CSP service port gets no reply, because the service handler of the other node would
+ * take the reply as a new request.
  * The packet will either process it or free it, so this function is typically called in the last "default" clause of
  * a switch/case statement in a CSP listener task.
  * In order to listen to csp service ports, bind your listener to the specific services ports #csp_service_port_t or
