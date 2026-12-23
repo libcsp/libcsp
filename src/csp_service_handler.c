@@ -75,6 +75,13 @@ void csp_service_handler(csp_packet_t * packet) {
 			goto discard;
 	}
 
+	/* Do not reply to a service port. The service handler of the other
+	 * node would take the reply as a new request and answer it, and the
+	 * two nodes could keep answering each other. */
+	if (packet->id.sport <= CSP_UPTIME) {
+		goto discard;
+	}
+
 	csp_sendto_reply(packet, packet, CSP_O_SAME);
 	return;
 
