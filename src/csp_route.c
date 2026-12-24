@@ -173,7 +173,9 @@ static void csp_route_deliver_connection(csp_conn_t * conn, csp_socket_t * socke
 		 * an RDP handler closes the new connection. */
 		conn->dest_socket = socket;
 		conn->opts = socket->opts;
-		atomic_fetch_add(&conn->rx_refs, 1);
+		unsigned int refs = atomic_load(&conn->rx_refs);
+		while (!atomic_compare_exchange_weak(&conn->rx_refs, &refs, refs + 1)) {
+		}
 		csp_conn_publish(conn);
 	}
 

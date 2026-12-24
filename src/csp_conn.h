@@ -61,16 +61,9 @@ typedef struct {
 struct csp_conn_s {
 	atomic_int type;   /* Connection type (CONN_CLIENT or CONN_SERVER) */
 	atomic_int state; /* csp_conn_state_t */
-	atomic_uint rx_refs; /* Owner plus in-flight RX operations */
 	csp_id_t idin;          /* Identifier received */
 	csp_id_t idout;         /* Identifier transmitted */
 	uint8_t sport_outgoing; /* When used for outgoing, use this sport */
-	/* Scan hints only. Recheck endpoint fields under a receive reference. */
-	atomic_uchar rx_dport;
-	atomic_uchar rx_sport;
-#if CSP_USE_RDP
-	atomic_bool rx_rdp;
-#endif
 
 	csp_queue_handle_t rx_queue;        /* Queue for RX packets */
 	csp_static_queue_t rx_queue_static; /* Static storage for rx queue */
@@ -83,6 +76,14 @@ struct csp_conn_s {
 	uint32_t opts;              /* Connection or socket options */
 #if (CSP_USE_RDP)
 	csp_rdp_t rdp; /* RDP state */
+#endif
+
+	atomic_uint rx_refs; /* Owner plus in-flight RX operations */
+	/* Scan hints only. Recheck endpoint fields under a receive reference. */
+	atomic_uchar rx_dport;
+	atomic_uchar rx_sport;
+#if CSP_USE_RDP
+	atomic_bool rx_rdp;
 #endif
 };
 

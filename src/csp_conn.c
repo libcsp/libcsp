@@ -25,7 +25,12 @@ static int csp_conn_flush_rx_queue(csp_conn_t * conn);
 /* Never wait for a preempted writer. The last reference drains late
  * packets before making the slot available to another connection. */
 void csp_conn_rx_release(csp_conn_t * conn) {
-	if (atomic_fetch_sub(&conn->rx_refs, 1) == 1) {
+	/* The small ARM ports provide compare-exchange but not fetch-sub. */
+	unsigned int refs = atomic_load(&conn->rx_refs);
+	while (!atomic_compare_exchange_weak(&conn->rx_refs, &refs, refs - 1)) {
+	}
+
+	if (refs == 1) {
 #if (CSP_USE_RDP)
 		if (conn->idin.flags & CSP_FRDP) {
 			csp_rdp_queue_flush(conn);
