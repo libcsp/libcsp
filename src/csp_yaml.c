@@ -201,7 +201,8 @@ static void csp_yaml_key_value(struct data_s * data, char * key, char * value) {
 
 void csp_yaml_init(char * filename, unsigned int * dfl_addr) {
 
-    struct data_s data;
+	struct data_s data = {0};
+	bool in_mapping = false;
 
 	csp_print("  Reading config from %s\n", filename);
 	FILE * file = fopen(filename, "rb");
@@ -248,30 +249,40 @@ void csp_yaml_init(char * filename, unsigned int * dfl_addr) {
 			break;
 		}
 
-		if (event.type == YAML_MAPPING_START_EVENT) {
+		if (event.type == YAML_MAPPING_START_EVENT && !in_mapping) {
+			in_mapping = true;
 			csp_yaml_start_if(&data);
 			yaml_event_delete(&event);
 			continue;
 		}
 
 		if (event.type == YAML_MAPPING_END_EVENT) {
+			in_mapping = false;
 			csp_yaml_end_if(&data, dfl_addr);
 			yaml_event_delete(&event);
 			continue;
 		}
 
-		if (event.type == YAML_SCALAR_EVENT) {
+		if (event.type == YAML_SCALAR_EVENT && in_mapping) {
 			
 			/* Got key, parse the value too */
 			yaml_event_t event_val;
 			yaml_parser_parse(&parser, &event_val);
-			csp_yaml_key_value(&data, (char *) event.data.scalar.value, (char *) event_val.data.scalar.value);
+			if (event_val.type == YAML_SCALAR_EVENT) {
+				csp_yaml_key_value(&data, (char *) event.data.scalar.value, (char *) event_val.data.scalar.value);
+				yaml_event_delete(&event_val);
+
+				yaml_event_delete(&event);
+
+				continue;
+			}
 			yaml_event_delete(&event_val);
-
-			yaml_event_delete(&event);
-
-			continue;
 		}
+
+		/* Syntax error, or something other than a list of plain key: value mappings */
+		csp_print("  ERROR: invalid CSP config file\n");
+		yaml_event_delete(&event);
+		break;
 	}
 
 	/* Cleanup libyaml */

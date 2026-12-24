@@ -12,6 +12,10 @@ if(CHECK_FOUND)
     wire.c
     kiss.c
   )
+  if(LIBYAML_FOUND)
+    target_sources(csp_tests PRIVATE yaml.c)
+    target_compile_definitions(csp_tests PRIVATE CSP_HAVE_LIBYAML=1)
+  endif()
   if(LIBZMQ_FOUND)
     target_sources(csp_tests PRIVATE zmqhub.c)
     target_include_directories(csp_tests PRIVATE ${LIBZMQ_INCLUDE_DIRS})
