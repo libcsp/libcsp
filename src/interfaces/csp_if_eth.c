@@ -181,15 +181,17 @@ int csp_eth_rx(csp_iface_t * iface, csp_eth_header_t * eth_frame, uint32_t recei
         return CSP_ERR_INVAL;
     }
 
-    /* The CSP id is only needed when a new packet buffer is created. Read it only if the
-     * received buffer holds a full CSP header, otherwise leave it zeroed (see #1058). */
+    /* The CSP id is only needed when a new packet buffer is created. Read it only if this segment
+     * holds the whole CSP header (never past seg_size, which may be followed by padding); otherwise
+     * leave it zeroed and take it from the reassembled header below (see #1058). */
+    const int id_known = (seg_size >= csp_id_get_header_size());
     csp_id_t csp_id;
     memset(&csp_id, 0, sizeof(csp_id));
-    if ((sizeof(csp_eth_header_t) + csp_id_get_header_size()) <= received_len) {
+    if (id_known) {
         csp_id = csp_id_extract(eth_frame->frame_begin);
     }
 
-    csp_packet_t * packet = csp_eth_pbuf_find(ifdata, packet_id, csp_id, task_woken);
+    csp_packet_t * packet = csp_eth_pbuf_find(ifdata, packet_id, csp_id, id_known, task_woken);
 
     if (packet == NULL) {
         iface->drop++;
