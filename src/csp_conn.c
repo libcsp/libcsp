@@ -18,16 +18,56 @@
 static csp_conn_t arr_conn[CSP_CONN_MAX] __noinit;
 
 /* Used by csp_conn_allocate */
-static uint8_t csp_conn_last_given = 0;
+static atomic_uint csp_conn_last_given = 0;
+
+static int csp_conn_flush_rx_queue(csp_conn_t * conn);
+
+/* Never wait for a preempted writer. The last reference drains late
+ * packets before making the slot available to another connection. */
+void csp_conn_rx_release(csp_conn_t * conn) {
+	/* The small ARM ports provide compare-exchange but not fetch-sub. */
+	unsigned int refs = atomic_load(&conn->rx_refs);
+	while (!atomic_compare_exchange_weak(&conn->rx_refs, &refs, refs - 1)) {
+	}
+
+	if (refs == 1) {
+#if (CSP_USE_RDP)
+		if (conn->idin.flags & CSP_FRDP) {
+			csp_rdp_queue_flush(conn);
+		}
+#endif
+		csp_conn_flush_rx_queue(conn);
+		conn->state = CONN_CLOSED;
+	}
+}
+
+static bool csp_conn_rx_acquire(csp_conn_t * conn) {
+	unsigned int refs = atomic_load(&conn->rx_refs);
+	do {
+		if (!refs || conn->state != CONN_OPEN)
+			return false;
+	} while (!atomic_compare_exchange_weak(&conn->rx_refs, &refs, refs + 1));
+
+	/* The slot may have closed or been recycled during the CAS.
+	 * Only inspect endpoint fields after pinning an open slot. */
+	if (conn->state == CONN_OPEN)
+		return true;
+
+	csp_conn_rx_release(conn);
+	return false;
+}
 
 void csp_conn_check_timeouts(void) {
 #if (CSP_USE_RDP)
 	for (int i = 0; i < CSP_CONN_MAX; i++) {
-		if (arr_conn[i].state == CONN_OPEN) {
-			if (arr_conn[i].idin.flags & CSP_FRDP) {
-				csp_rdp_check_timeouts(&arr_conn[i]);
-			}
-		}
+		csp_conn_t * conn = &arr_conn[i];
+		if (!conn->rx_rdp || !csp_conn_rx_acquire(conn))
+			continue;
+
+		if (conn->idin.flags & CSP_FRDP)
+			csp_rdp_check_timeouts(conn);
+
+		csp_conn_rx_release(conn);
 	}
 #endif
 }
@@ -37,7 +77,12 @@ int csp_conn_enqueue_packet(csp_conn_t * conn, csp_packet_t * packet) {
 	if (!conn)
 		return CSP_ERR_INVAL;
 
-	if (csp_queue_enqueue(conn->rx_queue, &packet, 0) != CSP_QUEUE_OK) {
+	if (!csp_conn_rx_acquire(conn))
+		return CSP_ERR_RESET;
+
+	int result = csp_queue_enqueue(conn->rx_queue, &packet, 0);
+	csp_conn_rx_release(conn);
+	if (result != CSP_QUEUE_OK) {
 		csp_dbg_conn_ovf++;
 		return CSP_ERR_NOMEM;
 	}
@@ -50,6 +95,12 @@ void csp_conn_init(void) {
 	for (int i = 0; i < CSP_CONN_MAX; i++) {
 		csp_conn_t * conn = &arr_conn[i];
 
+		conn->rx_refs = 0;
+		conn->rx_dport = 0;
+		conn->rx_sport = 0;
+#if CSP_USE_RDP
+		conn->rx_rdp = false;
+#endif
 		conn->sport_outgoing = CSP_PORT_MAX_BIND + 1 + i;
 		conn->state = CONN_CLOSED;
 		conn->idin.flags = 0;
@@ -66,20 +117,13 @@ csp_conn_t * csp_conn_find_dport(unsigned int dport) {
 	for (int i = 0; i < CSP_CONN_MAX; i++) {
 		csp_conn_t * conn = &arr_conn[i];
 
-		/* Connection must match dport */
-		if (conn->idin.dport != dport)
+		if (conn->rx_dport != dport || !csp_conn_rx_acquire(conn))
 			continue;
 
-		/* Connection must be open */
-		if (conn->state != CONN_OPEN)
-			continue;
+		if (conn->type == CONN_CLIENT && conn->idin.dport == dport)
+			return conn;
 
-		/* Connection must be client */
-		if (conn->type != CONN_CLIENT)
-			continue;
-
-		/* All conditions found! */
-		return conn;
+		csp_conn_rx_release(conn);
 	}
 
 	return NULL;
@@ -89,53 +133,19 @@ csp_conn_t * csp_conn_find_existing(csp_id_t * id) {
 
 	for (int i = 0; i < CSP_CONN_MAX; i++) {
 		csp_conn_t * conn = &arr_conn[i];
-
-		/* Connection must be open */
-		if (conn->state != CONN_OPEN)
+		if (conn->rx_dport != id->dport ||
+		    (conn->type == CONN_SERVER && conn->rx_sport != id->sport) ||
+		    !csp_conn_rx_acquire(conn))
 			continue;
 
-		/**
-		 * This search looks verbose, Instead of a big if statement, it is written out as
-		 * conditions. This has been done for clarity. The least likely check is put first
-		 * for runtime speed improvement.
-		 * Also this is written using explicit fields, not bitmasks, in order to improve
-		 * portability and dual use between different header formats.
-		 */
+		/* Clients accept broadcast replies from any source. Servers
+		 * additionally match the peer address and source port. */
+		if (conn->idin.dport == id->dport &&
+		    (conn->type == CONN_CLIENT ||
+		     (conn->idin.sport == id->sport && conn->idin.src == id->src)))
+			return conn;
 
-		/* Outgoing connections are uniquely defined by the source port,
-		 * So only the incoming destination port must match. This means
-		 * that responses to broadcast addresses, are accepted as long
-		 * as the incoming port matches the unique source port of the
-		 * connection */
-		if (conn->type == CONN_CLIENT) {
-
-			/* Connection must match dport */
-			if (conn->idin.dport != id->dport)
-				continue;
-
-		/* Incoming connections are uniquely defined by the source and
-		 * destination port, as well as the source node. Incoming
-		 * connections can never come from a broadcast address */
-		} else {
-
-			/* Connection must match dport */
-			if (conn->idin.dport != id->dport)
-				continue;
-
-			/* Connection must match sport */
-			if (conn->idin.sport != id->sport)
-				continue;
-
-			/* Connection must match source */
-			if (conn->idin.src != id->src)
-				continue;
-
-		}
-
-
-
-		/* All conditions found! */
-		return conn;
+		csp_conn_rx_release(conn);
 	}
 
 	return NULL;
@@ -164,7 +174,7 @@ csp_conn_t * csp_conn_allocate(csp_conn_type_t type) {
 		i = (i + 1) % CSP_CONN_MAX;
 
 		int expected = CONN_CLOSED;
-		if (atomic_compare_exchange_strong(&arr_conn[i].state, &expected, CONN_OPEN)) {
+		if (atomic_compare_exchange_strong(&arr_conn[i].state, &expected, CONN_INITIALIZING)) {
 			conn = &arr_conn[i];
 			csp_conn_last_given = i;
 			break;
@@ -176,6 +186,7 @@ csp_conn_t * csp_conn_allocate(csp_conn_type_t type) {
 		return NULL;
 	}
 
+	conn->rx_refs = 1;
 	conn->timestamp = 0;
 	conn->type = type;
 	conn->idin.flags = 0;
@@ -203,6 +214,17 @@ csp_conn_t * csp_conn_new(csp_id_t idin, csp_id_t idout, csp_conn_type_t type) {
 	return conn;
 }
 
+void csp_conn_publish(csp_conn_t * conn) {
+	/* Publish immutable routing hints before OPEN. A stale match across
+	 * reuse must still pass the full check after acquiring a reference. */
+	conn->rx_dport = conn->idin.dport;
+	conn->rx_sport = conn->idin.sport;
+#if CSP_USE_RDP
+	conn->rx_rdp = (conn->idin.flags & CSP_FRDP) != 0;
+#endif
+	conn->state = CONN_OPEN;
+}
+
 int csp_close(csp_conn_t * conn) {
 	return csp_conn_close(conn, CSP_RDP_CLOSED_BY_USERSPACE);
 }
@@ -214,7 +236,7 @@ int csp_conn_close(csp_conn_t * conn, uint8_t closed_by) {
 		return CSP_ERR_NONE;
 	}
 
-	if (conn->state == CONN_CLOSED) {
+	if (!csp_conn_rx_acquire(conn)) {
 		csp_dbg_errno = CSP_DBG_ERR_ALREADY_CLOSED;
 		return CSP_ERR_NONE;
 	}
@@ -223,23 +245,17 @@ int csp_conn_close(csp_conn_t * conn, uint8_t closed_by) {
 	/* Ensure RDP knows this connection is closing */
 	if ((conn->idin.flags & CSP_FRDP) || (conn->idout.flags & CSP_FRDP)) {
 		if (csp_rdp_close(conn, closed_by) == CSP_ERR_AGAIN) {
+			csp_conn_rx_release(conn);
 			return CSP_ERR_NONE;
 		}
 	}
 #endif
 
-	/* Ensure connection queue is empty */
-	csp_conn_flush_rx_queue(conn);
+	int expected = CONN_OPEN;
+	if (atomic_compare_exchange_strong(&conn->state, &expected, CONN_CLOSING))
+		csp_conn_rx_release(conn); /* Owner */
 
-	/* Reset RDP state */
-#if (CSP_USE_RDP)
-	if (conn->idin.flags & CSP_FRDP) {
-		csp_rdp_queue_flush(conn);
-	}
-#endif
-
-	/* Set to closed */
-	conn->state = CONN_CLOSED;
+	csp_conn_rx_release(conn); /* This close operation */
 
 	return CSP_ERR_NONE;
 }
@@ -313,6 +329,7 @@ csp_conn_t * csp_connect(uint8_t prio, uint16_t dest, uint8_t dport, uint32_t ti
 
 	/* Set connection options */
 	conn->opts = opts;
+	csp_conn_publish(conn);
 
 #if (CSP_USE_RDP)
 	/* Call Transport Layer connect */

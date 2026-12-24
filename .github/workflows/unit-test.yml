@@ -48,6 +48,16 @@ jobs:
       - name: Run unit tests
         run: ./build/unittests/csp_tests
 
+      - name: Test connection RX ownership
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          for rdp in ON OFF; do
+            cmake -GNinja -S . -B "build-rx-$rdp" -DBUILD_SHARED_LIBS=OFF -DCSP_USE_RDP="$rdp"
+            cmake --build "build-rx-$rdp" --target csp_conn_rx_test
+            "./build-rx-$rdp/unittests/csp_conn_rx_test"
+          done
+
       - name: Test C++ consumer
         run: |
           cmake -GNinja -S unittests/cpp -B build-cpp \

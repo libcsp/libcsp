@@ -10,6 +10,8 @@
 typedef enum {
 	CONN_CLOSED = 0,
 	CONN_OPEN = 1,
+	CONN_CLOSING = 2,
+	CONN_INITIALIZING = 3,
 } csp_conn_state_t;
 
 /** Connection types */
@@ -58,7 +60,7 @@ typedef struct {
 /** @brief Connection struct */
 struct csp_conn_s {
 	atomic_int type;   /* Connection type (CONN_CLIENT or CONN_SERVER) */
-	atomic_int state; /* Connection state (CONN_OPEN or CONN_CLOSED) */
+	atomic_int state; /* csp_conn_state_t */
 	csp_id_t idin;          /* Identifier received */
 	csp_id_t idout;         /* Identifier transmitted */
 	uint8_t sport_outgoing; /* When used for outgoing, use this sport */
@@ -75,6 +77,14 @@ struct csp_conn_s {
 #if (CSP_USE_RDP)
 	csp_rdp_t rdp; /* RDP state */
 #endif
+
+	atomic_uint rx_refs; /* Owner plus in-flight RX operations */
+	/* Scan hints only. Recheck endpoint fields under a receive reference. */
+	atomic_uchar rx_dport;
+	atomic_uchar rx_sport;
+#if CSP_USE_RDP
+	atomic_bool rx_rdp;
+#endif
 };
 
 
@@ -83,9 +93,13 @@ int csp_conn_enqueue_packet(csp_conn_t * conn, csp_packet_t * packet);
 void csp_conn_init(void);
 csp_conn_t * csp_conn_allocate(csp_conn_type_t type);
 
+/* Successful lookups hold a reference until csp_conn_rx_release(). */
+void csp_conn_rx_release(csp_conn_t * conn);
 csp_conn_t * csp_conn_find_existing(csp_id_t * id);
 csp_conn_t * csp_conn_find_dport(unsigned int dport);
 
+/* Finish setting endpoint fields before publishing a new connection. */
+void csp_conn_publish(csp_conn_t * conn);
 csp_conn_t * csp_conn_new(csp_id_t idin, csp_id_t idout, csp_conn_type_t type);
 void csp_conn_check_timeouts(void);
 int csp_conn_get_rxq(int prio);

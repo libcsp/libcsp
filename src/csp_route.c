@@ -146,7 +146,9 @@ static void csp_route_deliver_conn_less(csp_socket_t * socket, csp_packet_t * pa
  * the socket rx_queue for csp_accept(). */
 static void csp_route_deliver_connection(csp_conn_t * conn, csp_socket_t * socket, csp_packet_t * packet) {
 
-	/* If this is an incoming packet on a new connection */
+	/* Only a new connection needs publishing. An existing connection may
+	 * already have been closed by the consumer when enqueue returns. */
+	bool publish = conn == NULL;
 	if (conn == NULL) {
 
 		/* New incoming connection accepted */
@@ -167,9 +169,14 @@ static void csp_route_deliver_connection(csp_conn_t * conn, csp_socket_t * socke
 			return;
 		}
 
-		/* Store the socket queue and options */
+		/* Retain the router's reference through delivery, even if
+		 * an RDP handler closes the new connection. */
 		conn->dest_socket = socket;
 		conn->opts = socket->opts;
+		unsigned int refs = atomic_load(&conn->rx_refs);
+		while (!atomic_compare_exchange_weak(&conn->rx_refs, &refs, refs + 1)) {
+		}
+		csp_conn_publish(conn);
 	}
 
 #if (CSP_USE_RDP)
@@ -179,28 +186,29 @@ static void csp_route_deliver_connection(csp_conn_t * conn, csp_socket_t * socke
 		if (close_connection) {
 			csp_close(conn);
 		}
-		return;
+		goto done;
 	}
 #endif
 
 	/* Otherwise, enqueue directly */
 	if (csp_conn_enqueue_packet(conn, packet) != CSP_ERR_NONE) {
-		csp_dbg_conn_ovf++;
 		csp_buffer_free(packet);
-		return;
+		if (publish)
+			csp_close(conn);
+		goto done;
 	}
 
 	/* Try to queue up the new connection pointer */
-	if (conn->dest_socket != NULL) {
-		if (csp_queue_enqueue(conn->dest_socket->rx_queue, &conn, 0) != CSP_QUEUE_OK) {
+	if (publish) {
+		conn->dest_socket = NULL;
+		if (csp_queue_enqueue(socket->rx_queue, &conn, 0) != CSP_QUEUE_OK) {
 			csp_dbg_conn_ovf++;
 			csp_close(conn);
-			return;
 		}
-
-		/* Ensure that this connection will not be posted to this socket again */
-		conn->dest_socket = NULL;
 	}
+
+done:
+	csp_conn_rx_release(conn);
 }
 
 int csp_route_work(void) {
@@ -306,14 +314,7 @@ int csp_route_work(void) {
 	uint32_t opts = conn ? conn->opts : socket->opts;
 	if (csp_route_security_check(opts, input.iface, packet) != CSP_ERR_NONE) {
 		csp_buffer_free(packet);
-		return CSP_ERR_NONE;
-	}
-
-	/* The packet itself does not tell connection-less from
-	 * connection-oriented; only the bound socket does.  Without a
-	 * conn-less socket, the connection pool is the last possible
-	 * match. */
-	if (socket != NULL && csp_socket_is_conn_less(socket)) {
+	} else if (socket != NULL && csp_socket_is_conn_less(socket)) {
 		/* Connection-less delivery, the socket is the endpoint */
 		csp_route_deliver_conn_less(socket, packet);
 	} else {
@@ -321,7 +322,10 @@ int csp_route_work(void) {
 		 * endpoint and the socket, when present, only accepts new
 		 * connections */
 		csp_route_deliver_connection(conn, socket, packet);
+		return CSP_ERR_NONE;
 	}
 
+	if (conn)
+		csp_conn_rx_release(conn);
 	return CSP_ERR_NONE;
 }
