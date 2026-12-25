@@ -11,6 +11,7 @@ if(CHECK_FOUND)
     dedup.c
     wire.c
     kiss.c
+    rtable_stdio.c
   )
   if(LIBZMQ_FOUND)
     target_sources(csp_tests PRIVATE zmqhub.c)

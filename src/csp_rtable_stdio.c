@@ -9,20 +9,25 @@
 #include <csp/interfaces/csp_if_lo.h>
 #include "csp/autoconfig.h"
 
+/* Longest accepted entry, "address/netmask interface via", including extra white space */
+#define CSP_RTABLE_ENTRY_MAX 100
+
 static int csp_rtable_parse(const char * rtable, int dry_run) {
 
 	int valid_entries = 0;
 
-	/* Copy string before running strtok */
-	const size_t str_len = strnlen(rtable, 100);
-	char rtable_copy[str_len + 1];
-	strncpy(rtable_copy, rtable, str_len);
-	rtable_copy[str_len] = 0;
+	/* Copy and parse one entry at a time, so the length of the whole table is not limited */
+	const char * entry = rtable + strspn(rtable, ",");
+	size_t entry_len = strcspn(entry, ",");
+	while (entry_len > 1) {
+		char str[CSP_RTABLE_ENTRY_MAX + 1];
+		if (entry_len >= sizeof(str)) {
+			csp_dbg_errno = CSP_DBG_ERR_INVALID_RTABLE_ENTRY;
+			return CSP_ERR_INVAL;
+		}
+		memcpy(str, entry, entry_len);
+		str[entry_len] = 0;
 
-	/* Get first token */
-	char * saveptr;
-	char * str = strtok_r(rtable_copy, ",", &saveptr);
-	while (str && (strlen(str) > 1)) {
 		unsigned int address, via;
 		int netmask;
 		char name[CSP_IFLIST_NAME_MAX] = {0};
@@ -54,7 +59,10 @@ static int csp_rtable_parse(const char * rtable, int dry_run) {
 			}
 		}
 		valid_entries++;
-		str = strtok_r(NULL, ",", &saveptr);
+
+		entry += entry_len;
+		entry += strspn(entry, ",");
+		entry_len = strcspn(entry, ",");
 	}
 
 	return valid_entries;
