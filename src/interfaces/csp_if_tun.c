@@ -46,7 +46,7 @@ static int csp_if_tun_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packe
 
 #if 1
 		int length = csp_crypto_decrypt(packet->data, packet->length, new_packet->frame_begin);
-		if (length < 0) {
+		if (length < csp_id_get_header_size() || length > CSP_BUFFER_SIZE + csp_id_get_header_size() || length > UINT16_MAX) {
 			csp_buffer_free(new_packet);
 			csp_buffer_free(packet);
 			iface->rx_error++;
@@ -87,7 +87,14 @@ static int csp_if_tun_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packe
 
 #if 1
 		/* Encrypt */
-		new_packet->length = csp_crypto_encrypt(packet->frame_begin, packet->frame_length, new_packet->data);
+		int length = csp_crypto_encrypt(packet->frame_begin, packet->frame_length, new_packet->data);
+		if (length < 0 || length > CSP_BUFFER_SIZE || length > UINT16_MAX - csp_id_get_header_size()) {
+			csp_buffer_free(new_packet);
+			csp_buffer_free(packet);
+			iface->tx_error++;
+			return CSP_ERR_NONE;
+		}
+		new_packet->length = length;
 #else
 		/* Encapsulate */
 		memcpy(new_packet->data, packet->frame_begin, packet->frame_length);
