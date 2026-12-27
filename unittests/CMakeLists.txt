@@ -7,6 +7,7 @@ if(CHECK_FOUND)
     buffer.c
     can.c
     hmac.c
+    reboot.c
     route.c
     dedup.c
     wire.c

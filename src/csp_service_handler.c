@@ -47,6 +47,12 @@ void csp_service_handler(csp_packet_t * packet) {
 
 		case CSP_REBOOT: {
 			uint32_t magic_word;
+
+			/* Too short to hold the magic word */
+			if (packet->length < sizeof(magic_word)) {
+				goto discard;
+			}
+
 			memcpy(&magic_word, packet->data, sizeof(magic_word));
 
 			magic_word = be32toh(magic_word);
