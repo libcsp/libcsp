@@ -136,6 +136,19 @@ config CSP_UART_RX_THREAD_NUM
 	help
 	  Number of thread stacks for CSP UART RX.
 
+choice CSP_UART_RX_MODE
+	prompt "UART driver receive mode"
+	default CSP_UART_RX_MODE_POLLING
+
+config CSP_UART_RX_MODE_POLLING
+	bool "Polling driven with rx thread"
+
+config CSP_UART_RX_MODE_IRQ
+	bool "Interrupt driven"
+	depends on UART_INTERRUPT_DRIVEN
+
+endchoice
+
 endmenu
 
 menu "CANbus"
