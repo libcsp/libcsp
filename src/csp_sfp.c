@@ -142,6 +142,30 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 		count += size;
 	}
 
+	/* The loop above exits either when everything was sent or when
+	 * csp_conn_is_active() went false mid-transfer (connection closed by
+	 * the peer or timed out — csp_send() returns void and frees the
+	 * packet internally when the RDP layer rejects it, so the loop has
+	 * no other signal that data stopped flowing). An early exit is by
+	 * definition an incomplete transfer, so report it instead of
+	 * falling through to success. */
+	if (count < totalsize) {
+		return CSP_ERR_TX;
+	}
+
+	/* Closing the window the loop condition cannot see: csp_send() is
+	 * void, so when the RDP layer rejects and frees the FINAL fragment
+	 * (the connection went inactive between the is_active() check and
+	 * the send), count still reaches totalsize and the fall-through
+	 * above would report success. An RDP connection only reads inactive
+	 * here after conn_timeout without a single received packet, so a
+	 * healthy transfer whose ACKs were flowing cannot trip this —
+	 * inactive at the exit means the last send could not have been
+	 * handed off. Report it instead of success. */
+	if (!csp_conn_is_active(conn)) {
+		return CSP_ERR_TX;
+	}
+
 	return CSP_ERR_NONE;
 }
 
