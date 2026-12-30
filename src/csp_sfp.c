@@ -153,6 +153,19 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 		return CSP_ERR_TX;
 	}
 
+	/* Closing the window the loop condition cannot see: csp_send() is
+	 * void, so when the RDP layer rejects and frees the FINAL fragment
+	 * (the connection went inactive between the is_active() check and
+	 * the send), count still reaches totalsize and the fall-through
+	 * above would report success. An RDP connection only reads inactive
+	 * here after conn_timeout without a single received packet, so a
+	 * healthy transfer whose ACKs were flowing cannot trip this —
+	 * inactive at the exit means the last send could not have been
+	 * handed off. Report it instead of success. */
+	if (!csp_conn_is_active(conn)) {
+		return CSP_ERR_TX;
+	}
+
 	return CSP_ERR_NONE;
 }
 
