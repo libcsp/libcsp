@@ -173,6 +173,15 @@ static void csp_route_deliver_connection(csp_conn_t * conn, csp_socket_t * socke
 	}
 
 #if (CSP_USE_RDP)
+	/* Connections are found by address and ports only. Drop the packet if
+	 * just one of the two uses RDP: the RDP state and queued packets of a
+	 * connection without the RDP flag are never cleaned up, and a packet
+	 * without it would bypass the state machine of an RDP connection. */
+	if ((packet->id.flags & CSP_FRDP) != (conn->idin.flags & CSP_FRDP)) {
+		csp_buffer_free(packet);
+		return;
+	}
+
 	/* Pass packet to RDP module */
 	if (packet->id.flags & CSP_FRDP) {
 		bool close_connection = csp_rdp_new_packet(conn, packet);
