@@ -104,7 +104,6 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 	 * otherwise later non-SFP packets on this connection would also
 	 * be marked as fragments. */
 	const uint8_t orig_flags = conn->idout.flags;
-
 	while ((count < totalsize) && csp_conn_is_active(conn)) {
 
 		sfp_header_t * sfp_header;
