@@ -99,6 +99,12 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 
 	int error = CSP_ERR_NONE;
 	uint32_t count = 0;
+	/* CSP_FFRAG is only for the fragments sent below.  Save the
+	 * connection's flags so they can be restored on every exit path,
+	 * otherwise later non-SFP packets on this connection would also
+	 * be marked as fragments. */
+	const uint8_t orig_flags = conn->idout.flags;
+
 	while ((count < totalsize) && csp_conn_is_active(conn)) {
 
 		sfp_header_t * sfp_header;
@@ -106,7 +112,8 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 		/* Allocate packet */
 		csp_packet_t * packet = csp_buffer_get(0);
 		if (packet == NULL) {
-			return CSP_ERR_NOMEM;
+			error = CSP_ERR_NOMEM;
+			break;
 		}
 
 		/* Calculate sending size */
@@ -122,7 +129,7 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 		error = user->read(packet->data, size, count, user->data);
 		if (CSP_ERR_NONE != error) {
 			csp_buffer_free(packet);
-			return error;
+			break;
 		}
 
 		packet->length = size;
@@ -142,7 +149,9 @@ int csp_sfp_send(csp_conn_t * conn, const csp_sfp_read_t * user, uint32_t totals
 		count += size;
 	}
 
-	return CSP_ERR_NONE;
+	conn->idout.flags = orig_flags;
+
+	return error;
 }
 
 int csp_sfp_recv_fp(csp_conn_t * conn, const csp_sfp_recv_t * user, uint32_t timeout, csp_packet_t * first_packet) {
