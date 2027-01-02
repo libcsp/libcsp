@@ -16,6 +16,11 @@
 #include <errno.h>
 #include <pthread.h>
 
+#ifdef __QNX__
+/* QNX names the timed join without the GNU suffix. Same arguments. */
+#define pthread_timedjoin_np pthread_timedjoin
+#endif
+
 #define RECEIVER_ADDRESS 0
 #define RECEIVER_PORT    10
 #define CONN_OPTS        CSP_O_CRC32
@@ -120,6 +125,11 @@ static int loopback_tx(csp_iface_t * iface, uint16_t via, csp_packet_t * packet,
 }
 
 int main(int argc, char * argv[]) {
+    if (argc < 3) {
+        csp_print("Usage: %s <file-to-send> <file-to-write>\n", argv[0]);
+        return 1;
+    }
+
     /* open existing file */
     send_file.handle = fopen(argv[1], "rb");
     if (!send_file.handle) {

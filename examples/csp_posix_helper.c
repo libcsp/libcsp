@@ -5,7 +5,13 @@
 #include <csp/csp_hooks.h>
 #include <pthread.h>
 #include <unistd.h>
+#ifdef __QNX__
+#include <spawn.h>
+#include <sys/sysmgr.h>
+extern char ** environ;
+#else
 #include <sys/reboot.h>
+#endif
 
 int example_allow_reboot = 0;
 
@@ -17,8 +23,13 @@ void csp_reboot_hook(void) {
 		          "Run csp_server with --allow-reboot to reboot the host.\n");
 		return;
 	}
+#ifdef __QNX__
+	sync();
+	sysmgr_reboot();
+#else
 	sync();
 	reboot(RB_AUTOBOOT);
+#endif
 }
 
 void csp_shutdown_hook(void) {
@@ -27,8 +38,24 @@ void csp_shutdown_hook(void) {
 		          "Run csp_server with --allow-reboot to halt the host.\n");
 		return;
 	}
+#ifdef __QNX__
+	char arg0[] = "shutdown";
+	char arg1[] = "-b";
+	char * const argv[] = {arg0, arg1, NULL};
+	posix_spawnattr_t attr;
+	pid_t pid;
+
+	sync();
+	if (posix_spawnattr_init(&attr) != 0) {
+		return;
+	}
+	(void)posix_spawnattr_setxflags(&attr, POSIX_SPAWN_NOZOMBIE);
+	(void)posix_spawnp(&pid, arg0, NULL, &attr, argv, environ);
+	(void)posix_spawnattr_destroy(&attr);
+#else
 	sync();
 	reboot(RB_HALT_SYSTEM);
+#endif
 }
 
 int csp_pthread_create(void * (*routine)(void *)) {
